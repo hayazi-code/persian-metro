@@ -23,7 +23,7 @@ function markerArt(kind){
  const status=el('div','creative-location-status','');status.hidden=true;status.setAttribute('role','status');vp.append(status);
  const marker=el('div','creative-marker','<div class="creative-dot"></div><div id="creative-label"></div>');marker.hidden=true;marker.setAttribute('aria-hidden','true');vp.append(marker);
  const $=id=>document.getElementById(id);
- $('creative-marker-choices').innerHTML=Object.entries(markerNames).map(([key,name])=>'<div class="creative-single-marker">'+markerArt(key)+'<span>'+name+'</span></div>').join('');
+ $('creative-marker-choices').innerHTML=Object.entries(markerNames).map(([key,name])=>'<div class="creative-single-marker">'+markerArt(key)+'</div>').join('');
 
  const editionArt=el('div','creative-edition-art','');editionArt.className='creative-edition-art';editionArt.setAttribute('aria-hidden','true');document.querySelector('header').insertBefore(editionArt,document.querySelector('.header-meta'));
  function editionGraphic(theme){
