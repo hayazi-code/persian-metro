@@ -48,3 +48,7 @@ The primary product is an immersive alternate-reality Persian-speaking New York,
 
 ## Direct track interaction
 - Tap/click track geometry between stations to activate route focus; tap focused track again to restore full network. Use existing gesture suppression so dragging/pinch does not activate routes, and preserve station click priority. Persian route glyphs also activate routes. A temporary, touch-friendly chooser disambiguates mapped shared segments; incomplete color families are explicitly labeled rather than claiming verified route membership. Hit testing uses source SVG geometry and screen-space tolerance, with no permanent visual overlays. Syntax checked; deployed touch interaction and route membership still require device/geometry QA.
+
+## Live data connectivity hardening (2026-12-07)
+- Commit 340318cf4e35f2b5f3dea9d2a5895d0c579c14f1 uses encoded official feed URL first, literal slash fallback, per-feed diagnostics, feed timestamp freshness and explicit partial-coverage messages. Inline JS parsed successfully. Direct network probe could not resolve host from working environment; CORS and production feed operation remain unconfirmed.
+- mta-feed-worker.js (dc452e7a1f445e184c75c0d188ace48184c3f2c7) is a restricted optional Cloudflare Worker proxy, not deployed. If browser direct feeds fail, deploy separately, verify origin and binary response, then configure liveProxy. Do not claim live availability until a mapped station produces current predictions in the deployed interface. Remaining citywide GTFS station mapping is separate.
