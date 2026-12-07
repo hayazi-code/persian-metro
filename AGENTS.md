@@ -25,3 +25,10 @@ Read this file and the current source before editing. Treat repository HEAD as a
 
 ## Definition of done
 A commit alone is not deployment verification. Report what changed, what was tested, what remains unverified, and any new blockers. Never overwrite unrelated changes. Keep this handoff concise and current.
+
+## Creative experience direction (2026-12-07)
+The primary product is an immersive alternate-reality Persian-speaking New York, not a navigation replacement. Prioritize delight, authentic Iranian design, map exploration and coherent visual identity; practical transit functionality is complementary. Avoid commercial-map clutter and unnecessary turn-by-turn navigation.
+- Five independent visual themes (historical, classic Persian default, sleek, modern, minimal) and three label-density levels. Preferences persist locally; animation and ornamental اینجام label can be switched independently.
+- creative.css and creative.js separate presentation and client-side preferences/location from index.html; integration commit 5ca8a1dc6423601c3df8ecfad5bd6c5ac46b06e6. Preserve route identity and map geometry. Browser/device rendering remains unverified.
+- Location is opt-in, client-only, stopped explicitly or on page exit. Current prototype anchors to the nearest of 26 known Brooklyn stations using provisional coordinates, not a true geographic projection. Verify coordinates against official station data and expand calibrated coverage before claiming citywide GPS. Do not misrepresent station anchoring as exact position.
+- Outstanding: verified live feed connectivity, citywide station mapping and geographic calibration, deeper visual motifs/typographic refinement, animation QA, and device tests. No production browser verification yet.
