@@ -19,9 +19,16 @@ body[data-motion=on] #map :is(.line-background-dimmed,.line-lit,.line-context-di
 #line-explorer-details .muted{font-size:14px;line-height:1.8}
 #line-explorer-details .line-explorer-stops button[aria-current=true]{background:var(--soft,#e4f0ec);box-shadow:inset 0 0 0 2px var(--route-color);font-weight:700;border-radius:6px}
 @media(max-width:400px){.line-explorer-stops li button{font-size:15px}}
-#line-explorer-chip{position:absolute;z-index:15;top:12px;left:12px;direction:rtl;display:flex;align-items:center;gap:8px;background:var(--panel,#fff);color:var(--ink,#183832);border:1px solid var(--edge,#d9c9a9);border-radius:25px;padding:5px 8px;box-shadow:0 3px 14px #173d3722;font-size:12px;max-width:calc(100% - 24px)}
-#line-explorer-chip button{min-height:36px;border-radius:18px;background:var(--soft,#f4eddf);color:var(--ink,#183832);padding:4px 10px}
-#line-explorer-chip .route-mark{width:29px;height:29px}
+#line-explorer-chip{position:absolute;z-index:15;top:12px;left:12px;direction:rtl;display:flex;align-items:stretch;gap:0;background:var(--panel,#fff);color:var(--ink,#183832);border:1px solid var(--edge,#d9c9a9);border-radius:999px;padding:0;overflow:hidden;box-shadow:0 3px 14px #173d3722;font-size:13px;max-width:calc(100% - 24px)}
+#line-explorer-chip > *{min-height:46px;display:flex;align-items:center;justify-content:center}
+#line-explorer-chip > * + *{border-inline-start:1px solid var(--edge,#d9c9a9)}
+body #line-explorer-chip button{border:0;border-inline-start:1px solid var(--edge,#d9c9a9);border-radius:0;background:transparent;color:var(--ink,#183832);padding:0 12px;box-shadow:none;font-size:13px;white-space:nowrap}
+body #line-explorer-chip button:hover{background:var(--soft,#f4eddf)}
+body #line-explorer-chip button:focus-visible{outline:2px solid var(--accent,#a67b37);outline-offset:-4px}
+#line-explorer-chip .line-chip-route{padding:0 12px;gap:7px;font-weight:600;white-space:nowrap;background:var(--soft,#f4eddf)}
+#line-explorer-chip .route-mark{width:29px;height:29px;flex:none}
+body #line-explorer-chip .chip-close{width:46px;min-width:46px;padding:0;font-size:22px;font-weight:400}
+@media(max-width:400px){#line-explorer-chip .line-chip-route{padding-inline:9px}body #line-explorer-chip .chip-stations{padding-inline:10px}}
 body.map-only #line-explorer-chip{display:none!important}
 @media(prefers-reduced-motion:reduce){#map :is(.line-background-dimmed,.line-lit,.line-context-dimmed){transition:none!important}}
 
