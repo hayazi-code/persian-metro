@@ -97,13 +97,6 @@ body[data-theme] #creative-marker-choices{display:grid;grid-template-columns:rep
 #creative-label{width:114px;bottom:13px}
 #creative-label svg{overflow:visible}
 #creative-marker:has(#creative-label[data-marker=flag]) #creative-label{left:calc(50% + 35px)}
-.creative-edition-art{width:144px;height:60px;color:var(--gold);opacity:.86;margin-inline-start:auto;flex:none;pointer-events:none;align-self:center}
-body[data-theme=minimal] .creative-edition-art{display:none}
-body[data-theme=historical] .creative-edition-art{color:#f2d3a5}
-body[data-theme=sleek] .creative-edition-art{color:#82c9ff;filter:drop-shadow(0 0 3px #6ca9f5)}
-body[data-theme=modern] .creative-edition-art{color:#b7f3ec}
-body[data-theme=classic] .creative-edition-art{color:#efc980}
-@media(max-width:1050px){.creative-edition-art{display:none}}
 @media(max-width:700px){#creative-label{width:100px}#creative-marker:has(#creative-label[data-marker=flag]) #creative-label{left:calc(50% + 31px)}#creative-marker-choices button svg{width:77px;height:61px}body[data-theme=modern] .toolbar{padding-block:5px}}
 
 /* Single approved location emblem: non-interactive preview. */
