@@ -55,3 +55,6 @@ The primary product is an immersive alternate-reality Persian-speaking New York,
 
 ## Route emphasis — revised user preference (supersedes strict hiding)
 - The selected route must stand out at full opacity while the rest of the network remains visible at reduced opacity (24% for tracks and connectors, 38% for unrelated station labels). Preserve geography, adaptive labels, and station click interactions. Prioritize selected-route labels in collision layout; do not force unrelated labels hidden solely because of route focus. Other same-color services must be dimmed where individual route mappings exist. Tap an emphasized track to clear, or tap another dimmed track to switch/select via the chooser. Focus-only derived segments remain invisible unless selected. Syntax checked; production visual and device testing remain outstanding.
+
+## Blue route correction
+- E (ی) has an individual geometry mapping: Queens Boulevard/53rd Street paths polyline2682 and polyline2650, derived shared Eighth Avenue Manhattan segment, and WTC spur polyline2640. Standard E terminates at WTC, not Brooklyn or the Rockaways. A and C still require their own validated geometry. Source SVG unchanged; syntax checked, visual QA pending.
