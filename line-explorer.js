@@ -91,20 +91,20 @@ window.MetroLineExplorer=function(ctx){
  const label=id=>routeMarks[id]?.match(/aria-label="([^"]+)"/)?.[1]||'خط';
  const badge=id=>routeMarks[id]||'';
  function isExact(id){return !!exact[id]&&exact[id].every(x=>map.querySelector('#'+x))}
- function clear(){dismissPicker();unfilter();active=null;reverse=false;map.classList.remove('line-focus');for(const n of tracks)n.classList.remove('line-background-dimmed','line-lit');for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed','false');details.hidden=true;chip.hidden=true;details.replaceChildren();chip.replaceChildren();ctx.relayout?.()}
+ function clear(){dismissPicker();unfilter();active=null;reverse=false;map.classList.remove('line-focus');for(const n of tracks)n.classList.remove('line-background-dimmed','line-lit');for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed','false');grid.hidden=false;details.hidden=true;chip.hidden=true;details.replaceChildren();chip.replaceChildren();ctx.relayout?.()}
  function makeButton(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
  function render(){if(!active)return;const id=active,g=groupFor(id),strict=isExact(id);details.hidden=false;details.replaceChildren();details.style.setProperty('--route-color',g.color);
  const title=document.createElement('div');title.className='line-explorer-title';title.innerHTML=badge(id);const strong=document.createElement('strong');strong.textContent=label(id);title.append(strong,makeButton('همهٔ خطوط',clear));details.append(title);
- const note=document.createElement('p');note.className='muted';note.textContent=strict?'نمای اختصاصی مسیر بر پایهٔ نقشهٔ مبنا؛ نه وضعیت لحظه‌ای.':'نمای خطوط هم‌رنگ؛ مسیر اختصاصی این سرویس هنوز از نقشه تفکیک نشده است.';details.append(note);
- let entries=names[id]?names[id].split('|').map(name=>({name})):Array.isArray(routes[id])?routes[id].filter(s=>by[s]).map(s=>({name:by[s].name,id:s})):[];
+ const note=document.createElement('p');note.className='muted';note.textContent=strict?(ctx.catalog?.partial.has(id)?'فهرست ایستگاه‌ها هنوز در دست تکمیل است.':''):'فهرست ایستگاه‌ها؛ نمای اختصاصی این خط هنوز آماده نیست.';if(note.textContent)details.append(note);
+ let entries=ctx.catalog?.list(id)||[];if(!entries.length)entries=names[id]?names[id].split('|').map(name=>({name})):Array.isArray(routes[id])?routes[id].filter(s=>by[s]).map(s=>({name:by[s].name,id:s,ids:[s]})):[];
  if(!entries.length){const p=document.createElement('p');p.className='muted';p.textContent='ترتیب ایستگاه‌های این خط هنوز ثبت نشده است.';details.append(p);return}
- const head=document.createElement('div');head.className='line-explorer-order';const h=document.createElement('h3');h.textContent=(names[id]?'ایستگاه‌ها':'ایستگاه‌های ثبت‌شده در بروکلین')+' · '+fa(entries.length);head.append(h,makeButton('وارونه‌کردن ترتیب',()=>{reverse=!reverse;render()}));details.append(head);
+ const head=document.createElement('div');head.className='line-explorer-order';const h=document.createElement('h3');h.textContent='ایستگاه‌ها · '+fa(entries.length);head.append(h,makeButton('وارونه‌کردن ترتیب',()=>{reverse=!reverse;render()}));details.append(head);
  if(reverse)entries=entries.slice().reverse();const list=document.createElement('ol');list.className='line-explorer-stops';
- for(const entry of entries){const li=document.createElement('li');if(entry.id){li.append(makeButton(entry.name,()=>{select(entry.id,false);center()}))}else li.textContent=entry.name;list.append(li)}details.append(list);
+ for(const entry of entries){const li=document.createElement('li');if(entry.id){li.append(makeButton(entry.name,()=>ctx.openEntry(entry)))}else li.textContent=entry.name;list.append(li)}details.append(list);
  }
- function activate(id){dismissPicker();if(!groupFor(id))return;if(!isExact(id)){ctx.notice?.('مسیر اختصاصی این خط هنوز تکمیل نشده است.');return}if(active===id){clear();return}active=id;reverse=false;const g=groupFor(id),strict=isExact(id),set=new Set(exact[id]||[]),classes=g.classes.split(' ');map.classList.add('line-focus');for(const n of tracks){const on=strict?set.has(n.id):classes.some(c=>n.classList.contains(c));n.classList.toggle('line-background-dimmed',!on);n.classList.toggle('line-lit',on)}isolate(id,tracks.filter(n=>n.classList.contains('line-lit')));for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed',String(b.dataset.line===id));chip.hidden=false;chip.replaceChildren();const icon=document.createElement('span');icon.innerHTML=badge(id);const msg=document.createElement('span');msg.textContent=strict?label(id):'خطوط هم‌رنگ';const dismiss=makeButton('×',clear);dismiss.setAttribute('aria-label','بازگشت به همهٔ خطوط');chip.append(icon,msg,makeButton('ایستگاه‌ها',showLines),dismiss);render();if(matchMedia('(max-width:700px)').matches)ctx.hideSidebar()}
+ function activate(id,fromMenu=false){dismissPicker();if(!groupFor(id))return;if(active===id){clear();return}clear();active=id;reverse=false;grid.hidden=true;const g=groupFor(id),strict=isExact(id),set=new Set(exact[id]||[]),classes=g.classes.split(' ');if(strict){map.classList.add('line-focus');for(const n of tracks){const on=strict?set.has(n.id):classes.some(c=>n.classList.contains(c));n.classList.toggle('line-background-dimmed',!on);n.classList.toggle('line-lit',on)}isolate(id,tracks.filter(n=>n.classList.contains('line-lit')))}for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed',String(b.dataset.line===id));chip.hidden=false;chip.replaceChildren();const icon=document.createElement('span');icon.innerHTML=badge(id);const msg=document.createElement('span');msg.textContent=label(id);const dismiss=makeButton('×',clear);dismiss.setAttribute('aria-label','بازگشت به همهٔ خطوط');chip.append(icon,msg,makeButton('ایستگاه‌ها',showLines),dismiss);render();if(!fromMenu&&matchMedia('(max-width:700px)').matches)ctx.hideSidebar()}
  // Replace existing decorative route keys in place, preserving the official Persian glyphs.
- oldCards.forEach((card,i)=>{const id=keys[i];if(!id||!groupFor(id))return;const button=document.createElement('button');button.type='button';button.className=card.className;button.innerHTML=card.innerHTML;button.dataset.line=id;button.setAttribute('aria-pressed','false');button.title='نمای '+label(id);button.onclick=()=>activate(id);card.replaceWith(button)});
+ oldCards.forEach((card,i)=>{const id=keys[i];if(!id||!groupFor(id))return;const button=document.createElement('button');button.type='button';button.className=card.className;button.innerHTML=card.innerHTML;button.dataset.line=id;button.setAttribute('aria-pressed','false');button.title='نمای '+label(id);button.onclick=()=>activate(id,true);card.replaceWith(button)});
  // Direct map tapping uses a screen-space hit radius without adding visible
  // strokes or overlays. Index source geometry once in stable map coordinates.
  const trackSet=new Set(tracks);
@@ -134,7 +134,7 @@ window.MetroLineExplorer=function(ctx){
   }return Math.sqrt(best);
  }
  function visibleTrack(n){
-  return active?n.classList.contains('line-lit')&&!n.classList.contains('line-context-dimmed'):!n.classList.contains('focus-only-segment');
+  return map.classList.contains('line-focus')?n.classList.contains('line-lit')&&!n.classList.contains('line-context-dimmed'):!n.classList.contains('focus-only-segment');
  }
  function chooseAt(ids,event,uncertain){
   dismissPicker();
@@ -165,7 +165,7 @@ window.MetroLineExplorer=function(ctx){
   const measured=hitIndex.map(v=>({...v,distance:distanceTo(v,x,y)}));
   const hits=measured.filter(v=>visibleTrack(v.node)&&v.distance<=tolerance).sort((a,b)=>a.distance-b.distance);
   const chosen=hits.find(v=>v.node===direct&&trackSet.has(direct))||hits[0];if(!chosen)return false;
-  if(active&&(chosen.node.classList.contains('line-lit')||hits.some(v=>v.node.classList.contains('line-lit')&&v.distance<=Math.max(2.5,chosen.distance+.75)))){clear();return true}
+  if(map.classList.contains('line-focus')&&(chosen.node.classList.contains('line-lit')||hits.some(v=>v.node.classList.contains('line-lit')&&v.distance<=Math.max(2.5,chosen.distance+.75)))){clear();return true}
   const family=keys.filter(k=>groupFor(k)===chosen.group);
   const matched=family.filter(k=>isExact(k)&&measured.some(v=>v.group===chosen.group&&exact[k].includes(v.node.id)&&v.distance<=Math.max(2.5,chosen.distance+1.5)));
   const unknown=family.filter(k=>!isExact(k));
