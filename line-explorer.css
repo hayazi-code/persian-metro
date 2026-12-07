@@ -1,5 +1,5 @@
 /* Line explorer: accessible route keys and unobtrusive focus mode. */
-#map.line-focus .line-muted{opacity:.13!important}
+#map.line-focus .line-muted,#map.line-focus .line-context-hidden{visibility:hidden!important;pointer-events:none!important}
 #map.line-focus .line-lit{opacity:1!important;filter:drop-shadow(0 0 1.2px currentColor)}
 body[data-motion=on] #map.line-focus .line-muted{transition:opacity .18s ease}
 #lines .route-key[data-line]{cursor:pointer;min-height:52px;background:var(--panel,#fff);color:var(--ink,#183832);border:1px solid var(--line);justify-content:center}
