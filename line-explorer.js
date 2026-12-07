@@ -48,7 +48,7 @@ window.MetroLineExplorer=function(ctx){
  // The source contains transfer connectors, PATH/rail, station dots and route glyphs
  // as independent vector primitives. Dim transit context, never geographic surfaces.
  let filtered=[];
- function unfilter(){for(const n of filtered)n.classList.remove('line-context-dimmed');filtered=[]}
+ function unfilter(){for(const n of filtered)n.classList.remove('line-context-dimmed','line-transfer-relevant','line-transfer-muted');filtered=[]}
  function dim(n){if(n.closest('.metro-legend-part'))return;if(!n.classList.contains('line-context-dimmed')){n.classList.add('line-context-dimmed');filtered.push(n)}}
  function emphasizeContext(id,lit){
   unfilter();
@@ -61,15 +61,25 @@ window.MetroLineExplorer=function(ctx){
   function near(x,y,r){for(let a=Math.floor((x-r)/size);a<=Math.floor((x+r)/size);a++)for(let b=Math.floor((y-r)/size);b<=Math.floor((y+r)/size);b++)for(const p of cells.get(a+','+b)||[])if((p[0]-x)**2+(p[1]-y)**2<=r*r)return true;return false}
   function box(n){try{const b=n.getBBox(),t=inv.multiply(n.getCTM());const pts=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>[t.a*x+t.c*y+t.e,t.b*x+t.d*y+t.f]);return {x:(Math.min(...pts.map(p=>p[0]))+Math.max(...pts.map(p=>p[0])))/2,y:(Math.min(...pts.map(p=>p[1]))+Math.max(...pts.map(p=>p[1])))/2,w:b.width,h:b.height}}catch(_){return null}}
   const stationPoints=[];
-  // Only dim transit dots and transfer connectors; never dim land, water or parks.
-  // Tracks are handled once by activate(), including focus-only shared segments.
-  for(const n of map.querySelectorAll('[id^="circle"],line[class^="st"],polyline[class^="st"]')){
+  // Source SVG transfer connectors are usually paths (not SVG lines).
+  // Classify their actual stroke styles, plus small filled connector bars.
+  const transferSelector='path.st2,line.st2,polyline.st2,path.st9,line.st9,polyline.st9,path.st22,line.st22,polyline.st22,path.st18,line.st18,polyline.st18,path[id^="rect"].st61,rect.st61';
+  const connectors=[...map.querySelectorAll(transferSelector)].filter(n=>!n.closest('defs,.metro-legend-part')&&!tracks.includes(n));
+  for(const n of map.querySelectorAll('[id^="circle"],path.st56,path.st46,path.st71,path.st51')){
    if(n.closest('defs,.metro-legend-part')||tracks.includes(n))continue;
+   const b=box(n);if(!b||b.w<2||b.h<2||b.w>19||b.h>19||Math.max(b.w,b.h)/Math.min(b.w,b.h)>1.5)continue;
+   if(near(b.x,b.y,6)){stationPoints.push(b);continue}
+   dim(n);
+  }
+  function nearStation(x,y){return stationPoints.some(p=>Math.hypot(p.x-x,p.y-y)<=15)}
+  for(const n of connectors){
    const b=box(n);if(!b)continue;
-   if(n.id.startsWith('circle')&&b.w<=19&&b.h<=19){
-    if(near(b.x,b.y,6)){stationPoints.push(b);continue}
-    dim(n);
-   }else if(/^line(?:58|59|60|61|62|64)\d/.test(n.id)&&!near(b.x,b.y,10))dim(n);
+   const filled=n.classList.contains('st61');if(filled&&(Math.min(b.w,b.h)>13||Math.max(b.w,b.h)>65))continue;
+   let relevant=false;
+   // Only highlight transfer connectors that actually touch a station on the selected tracks.
+   try{const t=inv.multiply(n.getCTM()),len=n.getTotalLength();for(const d of [0,len]){const p=n.getPointAtLength(d),x=t.a*p.x+t.c*p.y+t.e,y=t.b*p.x+t.d*p.y+t.f;if(nearStation(x,y))relevant=true}}catch(e){relevant=nearStation(b.x,b.y)}
+   if(n.classList.contains('st18'))relevant=false;
+   n.classList.add(relevant?'line-transfer-relevant':'line-transfer-muted');filtered.push(n);
   }
   const norm=s=>(s||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/خیابان‌های|خیابانهای|خیابان|بلوار|ایستگاه|پارک‌وی|پارکوی|جاده|میدان/g,'').replace(/[\s‌‍ـ،\-–—َُِٔ]/g,'');
   const expected=(names[id]||'').split('|').filter(Boolean).map(norm);
@@ -189,6 +199,6 @@ window.MetroLineExplorer=function(ctx){
   let d=Infinity;for(const v of hitIndex)if(precise?ids.includes(v.node.id):v.group===g&&!v.node.classList.contains('focus-only-segment'))d=Math.min(d,distanceTo(v,x,y));
   return d;
  }
- return {handleTap,distanceToRoute};
+ return {handleTap,distanceToRoute,activeRoute:()=>active};
 
 };

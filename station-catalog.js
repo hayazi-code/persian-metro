@@ -14,6 +14,6 @@ window.MetroStationCatalog=function(map,by){
  for(const [id,s] of Object.entries(by))labels.set(id,{name:s.name,node:map.querySelector('g.station-label[data-stop="'+id+'"]'),ids:[id]});
  const normalize=s=>s.replace(/کالج/g,'دانشگاه');
  function list(route){return (sequences[route]||'').split(' ').filter(Boolean).map(id=>{const item=labels.get(id);return {id,name:normalize(item?.name||fallback[id]||''),node:item?.node,ids:item?.ids||[id]}}).filter(e=>e.name)}
- function idsFor(node){return direct.get(node)||[]}
+ function idsFor(node){return direct.get(node)||(node?.dataset.stop?[node.dataset.stop]:[])}
  return {list,idsFor,labels,partial:new Set(Object.keys(sequences))};
 };
