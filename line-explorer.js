@@ -3,7 +3,23 @@ window.MetroLineExplorer=function(ctx){
  const {map,vp,routeMarks,routes,by,select,center,showLines,fa}=ctx;
  const groups=[{ids:'123',classes:'st4 st15',color:'#d82428'},{ids:'456',classes:'st21 st26',color:'#00933c'},{ids:'7',classes:'st10 st27',color:'#b933ad'},{ids:'ACE',classes:'st3 st16',color:'#0039a6'},{ids:'BDFM',classes:'st1 st23 st24',color:'#ff6319'},{ids:'G',classes:'st25',color:'#6cbe45'},{ids:'JZ',classes:'st5 st28',color:'#996633'},{ids:'L',classes:'st7',color:'#888b90'},{ids:'NQRW',classes:'st6 st13 st14',color:'#fccc0a'},{ids:'S',classes:'st20',color:'#808183'},{ids:'SI',classes:'st19 st29',color:'#006bb6'}];
  const groupFor=id=>groups.find(g=>id==='SI'?g.ids==='SI':g.ids!=='SI'&&g.ids.includes(id));
- const exact={'1':['polyline2744'],'7':['polyline2670','polyline2758','polyline2760'],'G':['polyline2756'],'L':['polyline2644']};
+ const exact={'1':['polyline2744'],'7':['polyline2670','polyline2758','polyline2760'],'G':['polyline2756'],'L':['polyline2644'],
+ 'Q':['polyline2636'],
+ 'N':['polyline2630','focus-yellow-bridge','polyline2692','line2690'],
+ 'R':['polyline2746','focus-yellow-midtown','line2772','focus-yellow-broadway','polyline2634','polyline2632'],
+ 'W':['polyline2628','line2772','focus-yellow-broadway','focus-yellow-whitehall','path47686']};
+ // Focus-only segments reproduce shared portions of existing SVG paths without
+ // displaying their unrelated continuations. Coordinates are source-map units.
+ const source=map.querySelector('#polyline2636');
+ if(source){
+  const shared={
+   'focus-yellow-bridge':'M568.8,1622.5h173.5L940.7,1820.9',
+   'focus-yellow-midtown':'M789.7,1065H380.8',
+   'focus-yellow-broadway':source.getAttribute('d').split('M568.8')[0],
+   'focus-yellow-whitehall':'M535.2,1570.1v10.1c3.9,3.3,6.9,7.4,10.5,11v103.8l-38.5,38.5V1837L527.6,1857.4'
+  };
+  for(const [id,d] of Object.entries(shared)){const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.id=id;p.setAttribute('class','st6 focus-only-segment');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('aria-hidden','true');source.parentNode.insertBefore(p,source.nextSibling)}
+ }
  // Normal local service order, matching the December 2025 map concept, not live schedules.
  const names={
  '1':'پارک ون کورتلند ـ خیابان ۲۴۲|خیابان ۲۳۸|خیابان ۲۳۱|خیابان ۲۲۵ ـ ماربل هیل|خیابان ۲۱۵|خیابان ۲۰۷|خیابان دایکمن|خیابان ۱۹۱|خیابان ۱۸۱|خیابان ۱۶۸|خیابان ۱۵۷|خیابان ۱۴۵|خیابان ۱۳۷ ـ دانشگاه سیتی|خیابان ۱۲۵|خیابان ۱۱۶ ـ دانشگاه کلمبیا|خیابان ۱۱۰ ـ کلیسای جامع|خیابان ۱۰۳|خیابان ۹۶|خیابان ۸۶|خیابان ۷۹|خیابان ۷۲|خیابان ۶۶ ـ مرکز لینکلن|خیابان ۵۹ ـ میدان کلمبوس|خیابان ۵۰|میدان تایمز ـ خیابان ۴۲|خیابان ۳۴ ـ ایستگاه پن|خیابان ۲۸|خیابان ۲۳|خیابان ۱۸|خیابان ۱۴|خیابان کریستوفر|خیابان هیوستون|خیابان کانال|خیابان فرانکلین|خیابان چمبرز|مرکز تجارت جهانی ـ خیابان کورتلند|خیابان رکتور|ساوت فری',
@@ -68,7 +84,7 @@ window.MetroLineExplorer=function(ctx){
  function makeButton(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
  function render(){if(!active)return;const id=active,g=groupFor(id),strict=isExact(id);details.hidden=false;details.replaceChildren();details.style.setProperty('--route-color',g.color);
  const title=document.createElement('div');title.className='line-explorer-title';title.innerHTML=badge(id);const strong=document.createElement('strong');strong.textContent=label(id);title.append(strong,makeButton('همهٔ خطوط',clear));details.append(title);
- const note=document.createElement('p');note.className='muted';note.textContent=strict?'نمای مسیر بر پایهٔ نقشهٔ مبنا؛ نه وضعیت لحظه‌ای.':'نمای خطوط هم‌رنگ؛ مسیر اختصاصی این سرویس هنوز از نقشه تفکیک نشده است.';details.append(note);
+ const note=document.createElement('p');note.className='muted';note.textContent=strict?'نمای اختصاصی مسیر بر پایهٔ نقشهٔ مبنا؛ نه وضعیت لحظه‌ای.':'نمای خطوط هم‌رنگ؛ مسیر اختصاصی این سرویس هنوز از نقشه تفکیک نشده است.';details.append(note);
  let entries=names[id]?names[id].split('|').map(name=>({name})):Array.isArray(routes[id])?routes[id].filter(s=>by[s]).map(s=>({name:by[s].name,id:s})):[];
  if(!entries.length){const p=document.createElement('p');p.className='muted';p.textContent='ترتیب ایستگاه‌های این خط هنوز ثبت نشده است.';details.append(p);return}
  const head=document.createElement('div');head.className='line-explorer-order';const h=document.createElement('h3');h.textContent=(names[id]?'ایستگاه‌ها':'ایستگاه‌های ثبت‌شده در بروکلین')+' · '+fa(entries.length);head.append(h,makeButton('وارونه‌کردن ترتیب',()=>{reverse=!reverse;render()}));details.append(head);
