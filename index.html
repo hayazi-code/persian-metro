@@ -127,6 +127,14 @@ header{min-height:96px;padding-block:10px;gap:14px}
 
 /* A restrained light halo separates overview station names from underlying route colors. */
 #map.adaptive-overview g[data-kind="major"] path{paint-order:stroke fill;stroke:#fff;stroke-opacity:.92;stroke-width:1.5px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+
+/* Masthead breathing room, including Nastaliq descenders. */
+header .brand-stack{gap:12px;padding-block:3px}
+header .brand{line-height:2.05}
+header .sub{line-height:1.7}
+header{min-height:108px;padding-block:12px}
+@media(max-width:700px){header{min-height:0;padding-block:12px 13px}header .brand-stack{gap:10px}header .brand{line-height:2}}
+@media(max-height:500px) and (orientation:landscape){header{min-height:74px;padding-block:5px}header .brand-stack{gap:7px}header .brand{line-height:1.8}}
 </style><meta name="apple-mobile-web-app-title" content="متروی نیویورک"><style>
 #live-board{position:absolute;z-index:50;inset-inline-start:16px;top:16px;width:min(430px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;overscroll-behavior:contain;background:#fff;color:#183832;border:1px solid #cad9d1;border-radius:16px;box-shadow:0 12px 40px #102d3740;padding:16px;direction:rtl;touch-action:pan-y}
 #live-board[hidden]{display:none!important}#live-board h2{font-size:21px;line-height:1.55;margin:0}#live-board .lb-head{display:flex;align-items:start;gap:12px;justify-content:space-between}#live-board button{min-height:44px}#live-board .lb-close{font-size:22px;min-width:44px}#live-board .lb-meta{font-size:12px;color:#536b61;margin:8px 0}#live-board .lb-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #e1e9e4}#live-board .lb-row .route-mark{width:34px;height:34px}#live-board .lb-times{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}#live-board .lb-min{font-size:19px;font-weight:800;color:#154e3b}#live-board .lb-small{font-size:11px;color:#536b61;line-height:1.7}#live-board .lb-dir{font-size:14px;font-weight:700;background:#edf3ef;padding:8px 10px;border-radius:8px;margin-top:12px}#live-board .lb-note{padding:12px;background:#f3f6f4;border-radius:8px;line-height:1.8}#map g[data-kind="station"],#map g[data-kind="major"]{cursor:pointer;pointer-events:bounding-box}
