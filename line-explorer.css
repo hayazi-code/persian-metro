@@ -9,12 +9,16 @@ body[data-motion=on] #map :is(.line-background-dimmed,.line-lit,.line-context-di
 #line-explorer-details{margin-top:16px;padding:12px;border:1px solid var(--edge,#d9c9a9);border-radius:12px;background:var(--panel,#fff)}
 .line-explorer-title,.line-explorer-order{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .line-explorer-title strong{flex:1}
-.line-explorer-order h3{font-size:12px;margin:0}
-#line-explorer-details button{min-height:38px;padding:5px 8px;font-size:11px;background:var(--panel,#fff);color:var(--ink,#183832)}
+ .line-explorer-order h3{font-size:15px;margin:0}
+#line-explorer-details button{min-height:44px;padding:7px 9px;font-size:14px;background:var(--panel,#fff);color:var(--ink,#183832)}
 .line-explorer-stops{list-style:none;margin:12px 9px 4px 0;padding:0;border-inline-start:3px solid var(--route-color);counter-reset:stop}
-.line-explorer-stops li{position:relative;padding:8px 15px 8px 4px;font-size:13px;line-height:1.7;counter-increment:stop}
-.line-explorer-stops li::before{content:"";position:absolute;inset-inline-start:-7px;top:14px;width:8px;height:8px;border:2px solid var(--route-color);background:var(--panel,#fff);border-radius:50%}
-.line-explorer-stops li button{border:0;text-align:right;width:100%;padding:0;min-height:32px;font-size:13px}
+.line-explorer-stops li{position:relative;padding:8px 15px 8px 4px;font-size:16px;line-height:1.7;counter-increment:stop}
+.line-explorer-stops li::before{content:"";position:absolute;inset-inline-start:-7px;top:24px;width:9px;height:9px;border:2px solid var(--route-color);background:var(--panel,#fff);border-radius:50%}
+.line-explorer-stops li button{border:0;text-align:right;width:100%;padding:8px 6px;min-height:44px;font-size:16px;line-height:1.65}
+#line-explorer-details .line-explorer-title strong{font-size:17px}
+#line-explorer-details .muted{font-size:14px;line-height:1.8}
+#line-explorer-details .line-explorer-stops button[aria-current=true]{background:var(--soft,#e4f0ec);box-shadow:inset 0 0 0 2px var(--route-color);font-weight:700;border-radius:6px}
+@media(max-width:400px){.line-explorer-stops li button{font-size:15px}}
 #line-explorer-chip{position:absolute;z-index:15;top:12px;left:12px;direction:rtl;display:flex;align-items:center;gap:8px;background:var(--panel,#fff);color:var(--ink,#183832);border:1px solid var(--edge,#d9c9a9);border-radius:25px;padding:5px 8px;box-shadow:0 3px 14px #173d3722;font-size:12px;max-width:calc(100% - 24px)}
 #line-explorer-chip button{min-height:36px;border-radius:18px;background:var(--soft,#f4eddf);color:var(--ink,#183832);padding:4px 10px}
 #line-explorer-chip .route-mark{width:29px;height:29px}

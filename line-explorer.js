@@ -44,7 +44,7 @@ window.MetroLineExplorer=function(ctx){
  const tracks=[...map.querySelectorAll(pathClasses.map(c=>'path.'+c+',polyline.'+c+',line.'+c).join(','))].filter(n=>!n.closest('.metro-legend-part')&&!/^line(?:58|59|60|61|62|64)\d/.test(n.id));
  const details=document.createElement('section');details.id='line-explorer-details';details.hidden=true;grid.after(details);
  const chip=document.createElement('div');chip.id='line-explorer-chip';chip.hidden=true;chip.setAttribute('aria-label','نمای خط');vp.append(chip);
- let active=null,reverse=false;
+ let active=null,reverse=false,selectedEntry=null;
  // The source contains transfer connectors, PATH/rail, station dots and route glyphs
  // as independent vector primitives. Dim transit context, never geographic surfaces.
  let filtered=[];
@@ -103,7 +103,7 @@ window.MetroLineExplorer=function(ctx){
  if(!entries.length){const p=document.createElement('p');p.className='muted';p.textContent='ترتیب ایستگاه‌های این خط هنوز ثبت نشده است.';details.append(p);return}
  const head=document.createElement('div');head.className='line-explorer-order';const h=document.createElement('h3');h.textContent='ایستگاه‌ها · '+fa(entries.length);head.append(h,makeButton('وارونه‌کردن ترتیب',()=>{reverse=!reverse;render()}));details.append(head);
  if(reverse)entries=entries.slice().reverse();const list=document.createElement('ol');list.className='line-explorer-stops';
- for(const entry of entries){const li=document.createElement('li');if(entry.id){li.append(makeButton(entry.name,()=>ctx.openEntry(entry)))}else li.textContent=entry.name;list.append(li)}details.append(list);
+ for(const entry of entries){const li=document.createElement('li');if(entry.id){const b=makeButton(entry.name,()=>{selectedEntry=entry.id;for(const other of list.querySelectorAll('button[data-station-id]'))other.setAttribute('aria-current',String(other.dataset.stationId===selectedEntry));ctx.openEntry(entry)});b.dataset.stationId=entry.id;b.setAttribute('aria-current',String(selectedEntry===entry.id));li.append(b)}else li.textContent=entry.name;list.append(li)}details.append(list);
  }
  function activate(id,fromMenu=false){dismissPicker();if(!groupFor(id))return;if(active===id){clear();return}clear();active=id;reverse=false;grid.hidden=true;const g=groupFor(id),precise=isExact(id),set=new Set(exact[id]||[]),classes=g.classes.split(' ');map.classList.add('line-focus');for(const n of tracks){const synthetic=n.classList.contains('focus-only-segment');const on=precise?set.has(n.id):!synthetic&&classes.some(c=>n.classList.contains(c));n.classList.toggle('line-background-dimmed',!on&&!synthetic);n.classList.toggle('line-lit',on)}emphasizeContext(id,tracks.filter(n=>n.classList.contains('line-lit')));for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed',String(b.dataset.line===id));chip.hidden=false;chip.replaceChildren();const icon=document.createElement('span');icon.innerHTML=badge(id);const msg=document.createElement('span');msg.textContent=label(id)+(precise?'':' · خطوط هم‌رنگ');const dismiss=makeButton('×',clear);dismiss.setAttribute('aria-label','بازگشت به همهٔ خطوط');chip.append(icon,msg,makeButton('ایستگاه‌ها',showLines),dismiss);render();if(!fromMenu&&matchMedia('(max-width:700px)').matches)ctx.hideSidebar()}
  // Replace existing decorative route keys in place, preserving the official Persian glyphs.
