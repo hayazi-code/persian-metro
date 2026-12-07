@@ -105,3 +105,8 @@ body[data-theme=modern] .creative-edition-art{color:#b7f3ec}
 body[data-theme=classic] .creative-edition-art{color:#efc980}
 @media(max-width:1050px){.creative-edition-art{display:none}}
 @media(max-width:700px){#creative-label{width:100px}#creative-marker:has(#creative-label[data-marker=flag]) #creative-label{left:calc(50% + 31px)}#creative-marker-choices button svg{width:77px;height:61px}body[data-theme=modern] .toolbar{padding-block:5px}}
+
+/* Single approved location emblem: non-interactive preview. */
+body[data-theme] #creative-marker-choices{display:block}
+.creative-single-marker{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border:1px solid var(--edge);border-radius:10px;background:var(--soft);font-size:12px}
+.creative-single-marker svg{width:96px;height:auto;display:block}
