@@ -4,6 +4,7 @@ window.MetroLineExplorer=function(ctx){
  const groups=[{ids:'123',classes:'st4 st15',color:'#d82428'},{ids:'456',classes:'st21 st26',color:'#00933c'},{ids:'7',classes:'st10 st27',color:'#b933ad'},{ids:'ACE',classes:'st3 st16',color:'#0039a6'},{ids:'BDFM',classes:'st1 st23 st24',color:'#ff6319'},{ids:'G',classes:'st25',color:'#6cbe45'},{ids:'JZ',classes:'st5 st28',color:'#996633'},{ids:'L',classes:'st7',color:'#888b90'},{ids:'NQRW',classes:'st6 st13 st14',color:'#fccc0a'},{ids:'S',classes:'st20',color:'#808183'},{ids:'SI',classes:'st19 st29',color:'#006bb6'}];
  const groupFor=id=>groups.find(g=>id==='SI'?g.ids==='SI':g.ids!=='SI'&&g.ids.includes(id));
  const exact={'1':['polyline2744'],'7':['polyline2670','polyline2758','polyline2760'],'G':['polyline2756'],'L':['polyline2644'],
+ 'E':['polyline2682','polyline2650','focus-blue-e-manhattan','polyline2640'],
  'Q':['polyline2636'],
  'N':['polyline2630','focus-yellow-bridge','polyline2692','line2690'],
  'R':['polyline2746','focus-yellow-midtown','line2772','focus-yellow-broadway','polyline2634','polyline2632'],
@@ -19,6 +20,16 @@ window.MetroLineExplorer=function(ctx){
    'focus-yellow-whitehall':'M535.2,1570.1v10.1c3.9,3.3,6.9,7.4,10.5,11v103.8l-38.5,38.5V1837L527.6,1857.4'
   };
   for(const [id,d] of Object.entries(shared)){const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.id=id;p.setAttribute('class','st6 focus-only-segment');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('aria-hidden','true');source.parentNode.insertBefore(p,source.nextSibling)}
+ }
+ // E: Jamaica Center via Queens Boulevard and 53rd Street, then the
+ // shared Eighth Avenue local trunk only as far as the WTC spur.
+ const eTrunk=map.querySelector('#polyline2732');
+ if(eTrunk){
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.id='focus-blue-e-manhattan';p.setAttribute('class','st3 focus-only-segment');
+  p.setAttribute('d','M261.4,1149V1407.6L443.4,1512.6V1644.6');
+  p.setAttribute('fill','none');p.setAttribute('aria-hidden','true');
+  eTrunk.parentNode.insertBefore(p,eTrunk.nextSibling);
  }
  // Normal local service order, matching the December 2025 map concept, not live schedules.
  const names={
