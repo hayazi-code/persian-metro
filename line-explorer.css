@@ -1,6 +1,7 @@
-/* Line explorer: strict single-service focus. */
-#map.line-focus .line-background-dimmed,#map.line-focus .line-context-dimmed{visibility:hidden!important;pointer-events:none!important}
-#map.line-focus .line-lit{opacity:1!important;filter:drop-shadow(0 0 1.2px currentColor)}
+/* Uniform line emphasis: preserve network and zoom-dependent labels. */
+#map.line-focus .line-background-dimmed{opacity:.34!important}
+#map.line-focus .line-context-dimmed{opacity:.58!important}
+#map.line-focus .line-lit{opacity:1!important}
 body[data-motion=on] #map :is(.line-background-dimmed,.line-lit,.line-context-dimmed){transition:opacity .18s ease}
 #lines .route-key[data-line]{cursor:pointer;min-height:52px;background:var(--panel,#fff);color:var(--ink,#183832);border:1px solid var(--line);justify-content:center}
 #lines .route-key[data-line][aria-pressed=true]{outline:2px solid var(--accent,#a67b37);outline-offset:-2px;background:var(--soft,#f4eddf)}
