@@ -1,8 +1,5 @@
-/* Line explorer: accessible route keys and unobtrusive focus mode. */
-#map.line-focus .line-background-dimmed,#map.line-focus .line-context-dimmed{opacity:.46!important}
-#map.line-focus .line-background-dimmed:not(.focus-only-segment){visibility:visible!important}
-#map.line-focus g:is([data-kind="station"],[data-kind="major"]).line-context-dimmed{opacity:.60!important}
-#map.line-focus .line-context-dimmed.hit{opacity:.46!important}
+/* Line explorer: strict single-service focus. */
+#map.line-focus .line-background-dimmed,#map.line-focus .line-context-dimmed{visibility:hidden!important;pointer-events:none!important}
 #map.line-focus .line-lit{opacity:1!important;filter:drop-shadow(0 0 1.2px currentColor)}
 body[data-motion=on] #map :is(.line-background-dimmed,.line-lit,.line-context-dimmed){transition:opacity .18s ease}
 #lines .route-key[data-line]{cursor:pointer;min-height:52px;background:var(--panel,#fff);color:var(--ink,#183832);border:1px solid var(--line);justify-content:center}
