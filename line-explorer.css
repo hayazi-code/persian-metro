@@ -1,7 +1,9 @@
 /* Line explorer: accessible route keys and unobtrusive focus mode. */
-#map.line-focus .line-muted,#map.line-focus .line-context-hidden{visibility:hidden!important;pointer-events:none!important}
+#map.line-focus .line-muted,#map.line-focus .line-context-hidden{opacity:.24!important}
+#map.line-focus g:is([data-kind="station"],[data-kind="major"]).line-context-hidden{opacity:.38!important}
+#map.line-focus .line-context-hidden.hit{opacity:.24!important}
 #map.line-focus .line-lit{opacity:1!important;filter:drop-shadow(0 0 1.2px currentColor)}
-body[data-motion=on] #map.line-focus .line-muted{transition:opacity .18s ease}
+body[data-motion=on] #map :is(.line-muted,.line-lit,.line-context-hidden){transition:opacity .18s ease}
 #lines .route-key[data-line]{cursor:pointer;min-height:52px;background:var(--panel,#fff);color:var(--ink,#183832);border:1px solid var(--line);justify-content:center}
 #lines .route-key[data-line][aria-pressed=true]{outline:2px solid var(--accent,#a67b37);outline-offset:-2px;background:var(--soft,#f4eddf)}
 #line-explorer-details[hidden],#line-explorer-chip[hidden]{display:none!important}
@@ -18,9 +20,9 @@ body[data-motion=on] #map.line-focus .line-muted{transition:opacity .18s ease}
 #line-explorer-chip button{min-height:36px;border-radius:18px;background:var(--soft,#f4eddf);color:var(--ink,#183832);padding:4px 10px}
 #line-explorer-chip .route-mark{width:29px;height:29px}
 body.map-only #line-explorer-chip{display:none!important}
-@media(prefers-reduced-motion:reduce){#map.line-focus .line-muted{transition:none!important}}
+@media(prefers-reduced-motion:reduce){#map :is(.line-muted,.line-lit,.line-context-hidden){transition:none!important}}
 
-#map .focus-only-segment{visibility:hidden;pointer-events:none}
+#map .focus-only-segment{visibility:hidden!important;pointer-events:none}
 #map.line-focus .focus-only-segment.line-lit{visibility:visible!important}
 
 /* Track-tap chooser appears only when route identity needs disambiguation. */
