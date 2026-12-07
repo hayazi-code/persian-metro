@@ -114,16 +114,16 @@ class MapBrowserTests(unittest.TestCase):
                 route.abort()
 
         page.route("**/*", intercept)
+        # Register before navigation so even startup failures retain evidence.
+        def evidence():
+            page.screenshot(path=str(ARTIFACTS / (self._testMethodName + ".png")), timeout=15000)
+            self.assertEqual(errors, [], "Uncaught JavaScript errors")
+        self.addCleanup(evidence)
         page.goto(self.origin + "/index.html", wait_until="domcontentloaded")
         expect(page.locator("#map")).to_be_visible(timeout=60000)
         expect(page.locator("#lines button[data-line]")).to_have_count(24, timeout=60000)
         expect(page.locator("html")).to_have_attribute("lang", "fa")
         expect(page.locator("html")).to_have_attribute("dir", "rtl")
-        # Cleanups execute before closing context; capture even on assertion failure.
-        def evidence():
-            page.screenshot(path=str(ARTIFACTS / (self._testMethodName + ".png")), timeout=15000)
-            self.assertEqual(errors, [], "Uncaught JavaScript errors")
-        self.addCleanup(evidence)
         return page
 
     def menu(self, page):
