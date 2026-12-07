@@ -19,3 +19,6 @@ body[data-motion=on] #map.line-focus .line-muted{transition:opacity .18s ease}
 #line-explorer-chip .route-mark{width:29px;height:29px}
 body.map-only #line-explorer-chip{display:none!important}
 @media(prefers-reduced-motion:reduce){#map.line-focus .line-muted{transition:none!important}}
+
+#map .focus-only-segment{visibility:hidden;pointer-events:none}
+#map.line-focus .focus-only-segment.line-lit{visibility:visible!important}
