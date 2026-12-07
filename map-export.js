@@ -19,8 +19,10 @@ window.MetroMapExport=function({map,vp,relayout,notice,withView}){
  let show=false;try{show=localStorage.getItem('metro-map-legend')==='1'}catch{}
  const controls=document.createElement('div');controls.id='map-output-tools';
  controls.innerHTML='<button id="map-legend-toggle" type="button" aria-label="نمایش راهنمای نقشه" title="راهنمای نقشه"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h2m-2 4h2m-2 4h2m3-8h5m-5 4h5m-5 4h5"/></svg></button>';
- vp.append(controls);
  const legendButton=controls.querySelector('#map-legend-toggle');
- function legend(on,save=true){map.classList.toggle('metro-legend-off',!on);legendButton.setAttribute('aria-pressed',String(on));legendButton.setAttribute('aria-label',on?'پنهان کردن راهنمای نقشه':'نمایش راهنمای نقشه');if(save){show=on;try{localStorage.setItem('metro-map-legend',on?'1':'0')}catch{}relayout?.()}}
+ // Use the existing flex stack: all four buttons share the same size, gap,
+ // left edge, safe-area offset, and fullscreen visibility rules.
+ vp.querySelector('.zoom-controls').prepend(legendButton);
+ function legend(on,save=true){map.classList.toggle('metro-legend-off',!on);legendButton.setAttribute('aria-pressed',String(on));legendButton.classList.toggle('active',on);legendButton.setAttribute('aria-label',on?'پنهان کردن راهنمای نقشه':'نمایش راهنمای نقشه');if(save){show=on;try{localStorage.setItem('metro-map-legend',on?'1':'0')}catch{}relayout?.()}}
  legend(show);legendButton.onclick=()=>legend(!show);
 };
