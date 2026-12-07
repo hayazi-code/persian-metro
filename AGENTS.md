@@ -71,3 +71,6 @@ The primary product is an immersive alternate-reality Persian-speaking New York,
 ## Simplified navigation and arrival board
 - User wants exploration rather than an instruction manual or journey planner. Remove guide/instructions and journey-planning tabs, panels, origin/destination controls and planner code. Keep the functional station/line drawer, with its header button renamed ایستگاه‌ها و خطوط, and keep independent optional cartographic legend, attribution, route exploration, themes and export.
 - Show at most four upcoming trains TOTAL per selected station, across directions, in chronological order, with direction on each row. Continue automatic refresh and honest partial-feed/unknown-station messages. Do not invent predictions. Implemented in index.html commit 70d1d16240df97b54ae3f1426ef8f7112d9d8ac5; inline syntax and removed control reference checks passed, deployed UI/feed behavior unverified.
+
+## Arrival board direction refinement
+- Separate شمال‌رو and جنوب‌رو with segmented direction buttons; show at most four upcoming trains in the selected direction, never eight simultaneously. Default to the direction of the earliest available train on station selection; preserve selected direction during refresh. Unknown-direction predictions have a separate option if present. Syntax checked; browser verification pending.
