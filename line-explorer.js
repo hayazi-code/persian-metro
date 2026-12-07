@@ -41,7 +41,7 @@ window.MetroLineExplorer=function(ctx){
  const panel=document.getElementById('lines'),grid=panel.querySelector('.route-grid');
  const keys=Object.keys(routeMarks),oldCards=[...grid.querySelectorAll('.route-key')];
  const pathClasses=[...new Set(groups.flatMap(g=>g.classes.split(' ')))];
- const tracks=[...map.querySelectorAll(pathClasses.map(c=>'path.'+c+',polyline.'+c+',line.'+c).join(','))].filter(n=>!/^line(?:58|59|60|61|62|64)\d/.test(n.id));
+ const tracks=[...map.querySelectorAll(pathClasses.map(c=>'path.'+c+',polyline.'+c+',line.'+c).join(','))].filter(n=>!n.closest('.metro-legend-part')&&!/^line(?:58|59|60|61|62|64)\d/.test(n.id));
  const details=document.createElement('section');details.id='line-explorer-details';details.hidden=true;grid.after(details);
  const chip=document.createElement('div');chip.id='line-explorer-chip';chip.hidden=true;chip.setAttribute('aria-label','نمای خط');vp.append(chip);
  let active=null,reverse=false;
