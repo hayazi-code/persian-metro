@@ -58,3 +58,7 @@ The primary product is an immersive alternate-reality Persian-speaking New York,
 
 ## Blue route correction
 - E (ی) has an individual geometry mapping: Queens Boulevard/53rd Street paths polyline2682 and polyline2650, derived shared Eighth Avenue Manhattan segment, and WTC spur polyline2640. Standard E terminates at WTC, not Brooklyn or the Rockaways. A and C still require their own validated geometry. Source SVG unchanged; syntax checked, visual QA pending.
+
+## Route emphasis follow-up
+- User screenshot still showed isolation and removed navigation hint, suggesting stale published HTML/assets; not conclusive. New route-background class names avoid old visibility:hidden rules. Background tracks/connectors now 46% opacity; unrelated station labels 60%, with milder collision priority reduction. Inline HTML guard preserves original track visibility; derived focus-only segments remain hidden unless selected. All asset versions bumped. Latest deployed HTML could not be retrieved, and no push workflow runs were returned for preceding commit; no claim of publication or browser validation.
+- User also requested removing floating gesture hint, zoom percentage and all decorative theme-specific header illustrations; keep metro logo and functional masthead elements only.
