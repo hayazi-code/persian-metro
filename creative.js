@@ -3,7 +3,7 @@ window.MetroCreative=function(ctx){
  const {map,vp,data,relayout,centerOn}=ctx;
 
 // Four approved, original vector interpretations; no external artwork.
-const markerNames={tile:'کاشی ایرانی',flag:'پرچم نیویورک',skyline:'افق نیویورک',plaque:'قاب اصیل'};
+const markerNames={tile:'کاشی ایرانی'};
 const rosette=(x,y,s=1)=>'<g transform="translate('+x+' '+y+') scale('+s+')" fill="#e4ae54" stroke="#f9d994" stroke-width=".65">'+Array.from({length:8},(_,i)=>'<path transform="rotate('+i*45+')" d="M0 -1Q-5 -6 0 -11Q5 -6 0 -1Z" fill="'+(i%2?'#e1a44a':'#c95f43')+'"/>').join('')+'<circle r="3" fill="#f7db9b"/></g>';
 const lettering=(y,color,size=29)=>'<text x="80" y="'+y+'" text-anchor="middle" direction="rtl" font-family="Noto Nastaliq Urdu, Estedad, serif" font-size="'+size+'" fill="'+color+'">اینجام</text>';
 const skyline='<path d="M15 58V44h7V34h7v24h5V48h7V27h5v-7h3v7h5v31h5V38h7v20h7V33h5v-8h5v-9h3V6h2v10h3v9h5v8h5v25h5V40h7v18h5V28h7v7h5v23h6V42h8v16Z" fill="currentColor"/>';
@@ -11,12 +11,6 @@ function markerArt(kind){
  let art='';
  if(kind==='tile'){
   art='<path d="M80 4C65 24 19 20 14 56 10 87 49 90 80 123 111 90 150 87 146 56 141 20 95 24 80 4Z" fill="#123c74" stroke="#c18d39" stroke-width="4"/><path d="M80 12C65 30 25 25 23 56 20 80 52 84 80 113 108 84 140 80 137 56 135 25 95 30 80 12Z" fill="none" stroke="#f6d48b" stroke-width="1.4"/><g fill="none" stroke="#62b9b1" stroke-width="2"><path d="M28 48Q48 24 68 38M132 48Q112 24 92 38M30 78Q51 95 68 86M130 78Q109 95 92 86"/></g>'+rosette(80,29,1)+rosette(80,91,1)+rosette(36,43,.65)+rosette(124,43,.65)+'<path d="M80 38Q95 28 106 42 127 42 127 61 127 78 105 78 95 91 80 82 65 91 55 78 33 78 33 61 33 42 54 42 65 28 80 38Z" fill="#fff4d7" stroke="#d6a74c" stroke-width="2"/>'+lettering(69,'#173d37',30);
- }else if(kind==='flag'){
-  art='<path d="M30 18V120" stroke="#78562d" stroke-width="5" stroke-linecap="round"/><path d="M30 18Q80 -1 132 19L132 82Q80 61 30 80Z" fill="#fff" stroke="#8b642b" stroke-width="3"/><path d="M30 18Q48 11 64 10L64 72Q46 73 30 80Z" fill="#003c85"/><path d="M99 10Q116 12 132 19L132 82Q116 75 99 72Z" fill="#ef7623"/><path d="M30 18Q80 -1 132 19" stroke="#f3d292" fill="none" stroke-width="1.3"/><rect x="43" y="33" width="76" height="35" rx="9" fill="#fffdf2" stroke="#b18a50"/>'+lettering(59,'#153d37',28)+'<circle cx="30" cy="15" r="4.5" fill="#d2a353"/>';
- }else if(kind==='skyline'){
-  art='<path d="M80 120 66 100a48 48 0 1 1 28 0Z" fill="#bb863a" stroke="#f0c772" stroke-width="2"/><circle cx="80" cy="55" r="52" fill="#102e55" stroke="#e0b45f" stroke-width="4"/><circle cx="80" cy="55" r="46" fill="none" stroke="#b68c47"/><g transform="translate(13 7) scale(.84)" color="#d9ad5d">'+skyline+'</g><path d="M112 18a8 8 0 1 0 7 11 9 9 0 0 1-7-11Z" fill="#ffe3a0"/><g fill="#f9d58b"><circle cx="46" cy="19" r="1.7"/><circle cx="103" cy="34" r="1.4"/><circle cx="61" cy="27" r="1.1"/></g><path d="M35 65Q80 60 125 65" stroke="#b68c47" fill="none"/>'+lettering(89,'#fff0c9',32);
- }else{
-  art='<path d="M80 5 95 17Q116 8 128 27 151 34 145 55 153 76 130 88 121 107 97 99L80 122 63 99Q39 107 30 88 7 76 15 55 9 34 32 27 44 8 65 17Z" fill="#163d37" stroke="#bc8c3d" stroke-width="4"/><path d="M80 12 95 25Q116 15 123 34 141 39 137 55 144 73 123 81 114 99 94 91L80 112 66 91Q46 99 37 81 16 73 23 55 19 39 37 34 44 15 65 25Z" fill="#fff2d1" stroke="#e5bc69" stroke-width="2"/>'+rosette(80,24,.9)+rosette(80,95,.9)+'<path d="M37 39Q48 32 59 35M123 39Q112 32 101 35" fill="none" stroke="#3e8876" stroke-width="2"/>'+lettering(74,'#173d37',35);
  }
  return '<svg viewBox="0 0 160 126" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">'+art+'</svg>';
 }
@@ -29,8 +23,7 @@ function markerArt(kind){
  const status=el('div','creative-location-status','');status.hidden=true;status.setAttribute('role','status');vp.append(status);
  const marker=el('div','creative-marker','<div class="creative-dot"></div><div id="creative-label"></div>');marker.hidden=true;marker.setAttribute('aria-hidden','true');vp.append(marker);
  const $=id=>document.getElementById(id);
- $('creative-marker-choices').innerHTML=Object.entries(markerNames).map(([key,name])=>'<button type="button" data-marker="'+key+'" aria-pressed="false">'+markerArt(key)+'<span>'+name+'</span></button>').join('');
- $('creative-marker-choices').addEventListener('click',e=>{const b=e.target.closest('button[data-marker]');if(b){p.marker=b.dataset.marker;apply()}});
+ $('creative-marker-choices').innerHTML=Object.entries(markerNames).map(([key,name])=>'<div class="creative-single-marker">'+markerArt(key)+'<span>'+name+'</span></div>').join('');
 
  const editionArt=el('div','creative-edition-art','');editionArt.className='creative-edition-art';editionArt.setAttribute('aria-hidden','true');document.querySelector('header').insertBefore(editionArt,document.querySelector('.header-meta'));
  function editionGraphic(theme){
@@ -40,7 +33,7 @@ function markerArt(kind){
   return '<svg viewBox="0 0 160 60" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">'+shape+'</svg>';
  }
  let renderedMarker='',renderedTheme='';let watch=null,anchor=null,epoch=0,firstFix=true;
- function apply(){document.body.dataset.theme=p.theme;if(renderedTheme!==p.theme){editionArt.innerHTML=editionGraphic(p.theme);renderedTheme=p.theme}document.body.dataset.density=p.density;document.body.dataset.motion=p.motion?'on':'off';$('creative-theme').value=p.theme;$('creative-density').value=p.density;$('creative-calligraphy').checked=p.label;$('creative-motion').checked=p.motion;$('creative-label').hidden=!p.label;if(renderedMarker!==p.marker){$('creative-label').innerHTML=markerArt(p.marker);$('creative-label').dataset.marker=p.marker;renderedMarker=p.marker}for(const b of $('creative-marker-choices').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.marker===p.marker));try{localStorage.setItem('metro-creative-v1',JSON.stringify(p))}catch(e){}relayout()}
+ function apply(){document.body.dataset.theme=p.theme;if(renderedTheme!==p.theme){editionArt.innerHTML=editionGraphic(p.theme);renderedTheme=p.theme}document.body.dataset.density=p.density;document.body.dataset.motion=p.motion?'on':'off';$('creative-theme').value=p.theme;$('creative-density').value=p.density;$('creative-calligraphy').checked=p.label;$('creative-motion').checked=p.motion;$('creative-label').hidden=!p.label;if(renderedMarker!==p.marker){$('creative-label').innerHTML=markerArt(p.marker);$('creative-label').dataset.marker=p.marker;renderedMarker=p.marker}try{localStorage.setItem('metro-creative-v1',JSON.stringify(p))}catch(e){}relayout()}
  for(const [id,key] of [['creative-theme','theme'],['creative-density','density'],['creative-calligraphy','label'],['creative-motion','motion']])$(id).addEventListener('change',e=>{p[key]=e.target.type==='checkbox'?e.target.checked:e.target.value;apply()});
  function panel(on){settings.hidden=!on;$('creative-open').setAttribute('aria-expanded',String(on));if(on)$('creative-close').focus();else $('creative-open').focus()}
  $('creative-open').onclick=()=>panel(settings.hidden);$('creative-close').onclick=()=>panel(false);settings.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();panel(false)}});
