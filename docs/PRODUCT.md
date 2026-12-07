@@ -9,6 +9,7 @@ An immersive alternate-reality Persian-speaking New York subway map, not a navig
 - Selected service is emphasized, other lines remain dimmed but visible and tappable. No wrong-service emphasis or misleading shared-color claims. Clearing restores network. Preserve station priority during tap vs pan/pinch.
 - Station ring anchored to true SVG glyph, never moving label text. If mapping is uncertain, fail closed or explicitly indicate uncertainty.
 - Line-first navigation, reversible station sequence, no search, separate station tab, guide, planner or export UI unless user reinstates them. Optional map legend. Arrival display separates directions with four predictions maximum per selected direction; distinguish stale/unavailable/no-trains.
+- On phones (up to 700 CSS px), line/station browsing uses a dedicated full-width panel. Map overlays and focus targets must be hidden while it is open; keep a single route heading, clear return to map, and expandable caveats/attribution. Preserve the side-by-side tablet/desktop layout.
 - Five themes and independent density/preferences; functional masthead without decorative header art. Preserve safe areas, true fullscreen, iOS home-screen mode, progressive label density and pinch zoom. Minimum touch targets ~44px; desktop Chrome, iPhone Safari, iPad portrait/landscape.
 - Opt-in client-only location; do not represent schematic station anchoring as accurate GPS. No fake live data or exposed secrets.
 - Independent unofficial project; review base-map attribution/licensing before broad distribution.
