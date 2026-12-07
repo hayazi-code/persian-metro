@@ -115,7 +115,7 @@ window.MetroLineExplorer=function(ctx){
   for(const n of map.querySelectorAll('.hit[data-stop]')){const s=by[n.dataset.stop];if(!s||!(known.has(s.id)||near(s.x,s.y,6)))dim(n)}
   const target=label(id);
   for(const n of map.querySelectorAll('g[id^="fa-path"][aria-label^="خط "],g[data-kind="route"]')){
-   if(n.getAttribute('aria-label')!==target)dim(n)
+   if(n.getAttribute('aria-label')!==target)dim(n);else if(isExact(id)){const b=box(n);if(b&&!near(b.x,b.y,8))dim(n)}
   }
   // Additional accessibility pictograms and non-subway transportation markers.
   for(const n of map.querySelectorAll('g[data-kind="rail"],g[data-kind="airport"],[aria-label*="دسترس‌پذیر"],[aria-label*="ویلچر"]'))dim(n);
