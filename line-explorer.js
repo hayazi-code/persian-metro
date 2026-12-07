@@ -117,6 +117,7 @@ window.MetroLineExplorer=function(ctx){
   let best=Infinity;const pts=entry.points;
   for(let i=1;i<pts.length;i++){
    const [a,b]=pts[i-1],[c,d]=pts[i],dx=c-a,dy=d-b,den=dx*dx+dy*dy;
+   if(den>100)continue; // Skip jumps between disconnected SVG subpaths.
    const t=den?Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/den)):0;
    best=Math.min(best,(x-a-t*dx)**2+(y-b-t*dy)**2);
   }return Math.sqrt(best);
