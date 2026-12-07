@@ -1,0 +1,38 @@
+/* Line exploration: use existing map geometry; distinguish shared color families. */
+window.MetroLineExplorer=function(ctx){
+ const {map,vp,routeMarks,routes,by,select,center,showLines,fa}=ctx;
+ const groups=[{ids:'123',classes:'st4 st15',color:'#d82428'},{ids:'456',classes:'st21 st26',color:'#00933c'},{ids:'7',classes:'st10 st27',color:'#b933ad'},{ids:'ACE',classes:'st3 st16',color:'#0039a6'},{ids:'BDFM',classes:'st1 st23 st24',color:'#ff6319'},{ids:'G',classes:'st25',color:'#6cbe45'},{ids:'JZ',classes:'st5 st28',color:'#996633'},{ids:'L',classes:'st7',color:'#888b90'},{ids:'NQRW',classes:'st6 st13 st14',color:'#fccc0a'},{ids:'S',classes:'st20',color:'#808183'},{ids:'SI',classes:'st19 st29',color:'#006bb6'}];
+ const groupFor=id=>groups.find(g=>id==='SI'?g.ids==='SI':g.ids!=='SI'&&g.ids.includes(id));
+ const exact={'1':['polyline2744'],'7':['polyline2670','polyline2758','polyline2760'],'G':['polyline2756'],'L':['polyline2644']};
+ // Normal local service order, matching the December 2025 map concept, not live schedules.
+ const names={
+ '1':'پارک ون کورتلند ـ خیابان ۲۴۲|خیابان ۲۳۸|خیابان ۲۳۱|خیابان ۲۲۵ ـ ماربل هیل|خیابان ۲۱۵|خیابان ۲۰۷|خیابان دایکمن|خیابان ۱۹۱|خیابان ۱۸۱|خیابان ۱۶۸|خیابان ۱۵۷|خیابان ۱۴۵|خیابان ۱۳۷ ـ دانشگاه سیتی|خیابان ۱۲۵|خیابان ۱۱۶ ـ دانشگاه کلمبیا|خیابان ۱۱۰ ـ کلیسای جامع|خیابان ۱۰۳|خیابان ۹۶|خیابان ۸۶|خیابان ۷۹|خیابان ۷۲|خیابان ۶۶ ـ مرکز لینکلن|خیابان ۵۹ ـ میدان کلمبوس|خیابان ۵۰|میدان تایمز ـ خیابان ۴۲|خیابان ۳۴ ـ ایستگاه پن|خیابان ۲۸|خیابان ۲۳|خیابان ۱۸|خیابان ۱۴|خیابان کریستوفر|خیابان هیوستون|خیابان کانال|خیابان فرانکلین|خیابان چمبرز|مرکز تجارت جهانی ـ خیابان کورتلند|خیابان رکتور|ساوت فری',
+ '7':'خیابان ۳۴ ـ هادسن یاردز|میدان تایمز ـ خیابان ۴۲|خیابان پنجم|گرند سنترال ـ خیابان ۴۲|بلوار ورنون ـ خیابان جکسون|خیابان هانترز پوینت|میدان کورت|کویینزبورو پلازا|خیابان ۳۳ ـ راوسون|خیابان ۴۰ ـ لوری|خیابان ۴۶ ـ بلیس|خیابان ۵۲|خیابان ۶۱ ـ وودساید|خیابان ۶۹|خیابان ۷۴ ـ برادوی|خیابان ۸۲ ـ جکسون هایتس|خیابان ۹۰ ـ اِلمهرست|بلوار جانکشن|خیابان ۱۰۳ ـ کرونا پلازا|خیابان ۱۱۱|متس ـ ویلتس پوینت|فلاشینگ ـ خیابان اصلی',
+ 'G':'میدان کورت|خیابان ۲۱|خیابان گرین‌پوینت|خیابان ناسائو|خیابان متروپولیتن|برادوی|خیابان فلاشینگ|خیابان‌های میرتل و ویلوبی|خیابان‌های بدفورد و نوسترند|خیابان کلاسن|خیابان‌های کلینتون و واشینگتن|خیابان فالتن|خیابان‌های هویت و شرمرهورن|خیابان برگن|خیابان کرول|خیابان‌های اسمیت و ۹|خیابان چهارم ـ خیابان ۹|خیابان هفتم|خیابان ۱۵ ـ پارک پراسپکت|پارک‌وی فورت همیلتن|خیابان چرچ',
+ 'L':'خیابان هشتم|خیابان ششم|خیابان ۱۴ ـ میدان یونیون|خیابان سوم|خیابان اول|خیابان بدفورد|خیابان لوریمر|خیابان گراهام|خیابان گرند|خیابان مونتروز|خیابان مورگان|خیابان جفرسون|خیابان دکلب|خیابان‌های میرتل و وایکاف|خیابان هالزی|خیابان ویلسون|خیابان بوشویک ـ خیابان ابردین|تقاطع برادوی|خیابان آتلانتیک|خیابان ساتر|خیابان لیوونیا|خیابان نیو لاتس|خیابان ۱۰۵ شرقی|کنارسی ـ پارک‌وی راکاوی'
+ };
+ const panel=document.getElementById('lines'),grid=panel.querySelector('.route-grid');
+ const keys=Object.keys(routeMarks),oldCards=[...grid.querySelectorAll('.route-key')];
+ const pathClasses=[...new Set(groups.flatMap(g=>g.classes.split(' ')))];
+ const tracks=[...map.querySelectorAll(pathClasses.map(c=>'path.'+c+',polyline.'+c+',line.'+c).join(','))].filter(n=>!/^line(?:58|59|60|61|62|64)\d/.test(n.id));
+ const details=document.createElement('section');details.id='line-explorer-details';details.hidden=true;grid.after(details);
+ const chip=document.createElement('div');chip.id='line-explorer-chip';chip.hidden=true;chip.setAttribute('aria-label','نمای خط');vp.append(chip);
+ let active=null,reverse=false;
+ const label=id=>routeMarks[id]?.match(/aria-label="([^"]+)"/)?.[1]||'خط';
+ const badge=id=>routeMarks[id]||'';
+ function isExact(id){return !!exact[id]&&exact[id].every(x=>map.querySelector('#'+x))}
+ function clear(){active=null;reverse=false;map.classList.remove('line-focus');for(const n of tracks)n.classList.remove('line-muted','line-lit');for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed','false');details.hidden=true;chip.hidden=true;details.replaceChildren();chip.replaceChildren()}
+ function makeButton(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
+ function render(){if(!active)return;const id=active,g=groupFor(id),strict=isExact(id);details.hidden=false;details.replaceChildren();details.style.setProperty('--route-color',g.color);
+ const title=document.createElement('div');title.className='line-explorer-title';title.innerHTML=badge(id);const strong=document.createElement('strong');strong.textContent=label(id);title.append(strong,makeButton('همهٔ خطوط',clear));details.append(title);
+ const note=document.createElement('p');note.className='muted';note.textContent=strict?'نمای مسیر بر پایهٔ نقشهٔ مبنا؛ نه وضعیت لحظه‌ای.':'نمای خطوط هم‌رنگ؛ مسیر اختصاصی این سرویس هنوز از نقشه تفکیک نشده است.';details.append(note);
+ let entries=names[id]?names[id].split('|').map(name=>({name})):Array.isArray(routes[id])?routes[id].filter(s=>by[s]).map(s=>({name:by[s].name,id:s})):[];
+ if(!entries.length){const p=document.createElement('p');p.className='muted';p.textContent='ترتیب ایستگاه‌های این خط هنوز ثبت نشده است.';details.append(p);return}
+ const head=document.createElement('div');head.className='line-explorer-order';const h=document.createElement('h3');h.textContent=(names[id]?'ایستگاه‌ها':'ایستگاه‌های ثبت‌شده در بروکلین')+' · '+fa(entries.length);head.append(h,makeButton('وارونه‌کردن ترتیب',()=>{reverse=!reverse;render()}));details.append(head);
+ if(reverse)entries=entries.slice().reverse();const list=document.createElement('ol');list.className='line-explorer-stops';
+ for(const entry of entries){const li=document.createElement('li');if(entry.id){li.append(makeButton(entry.name,()=>{select(entry.id,false);center()}))}else li.textContent=entry.name;list.append(li)}details.append(list);
+ }
+ function activate(id){if(!groupFor(id))return;if(active===id){clear();return}active=id;reverse=false;const g=groupFor(id),strict=isExact(id),set=new Set(exact[id]||[]),classes=g.classes.split(' ');map.classList.add('line-focus');for(const n of tracks){const on=strict?set.has(n.id):classes.some(c=>n.classList.contains(c));n.classList.toggle('line-muted',!on);n.classList.toggle('line-lit',on)}for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed',String(b.dataset.line===id));chip.hidden=false;chip.replaceChildren();const icon=document.createElement('span');icon.innerHTML=badge(id);const msg=document.createElement('span');msg.textContent=strict?label(id):'خطوط هم‌رنگ';const dismiss=makeButton('×',clear);dismiss.setAttribute('aria-label','بازگشت به همهٔ خطوط');chip.append(icon,msg,makeButton('ایستگاه‌ها',showLines),dismiss);render();if(matchMedia('(max-width:700px)').matches)ctx.hideSidebar()}
+ // Replace existing decorative route keys in place, preserving the official Persian glyphs.
+ oldCards.forEach((card,i)=>{const id=keys[i];if(!id||!groupFor(id))return;const button=document.createElement('button');button.type='button';button.className=card.className;button.innerHTML=card.innerHTML;button.dataset.line=id;button.setAttribute('aria-pressed','false');button.title='نمای '+label(id);button.onclick=()=>activate(id);card.replaceWith(button)});
+};
