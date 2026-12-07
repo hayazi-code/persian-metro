@@ -71,10 +71,11 @@ window.MetroLineExplorer=function(ctx){
   }
   const norm=s=>(s||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/خیابان‌های|خیابانهای|خیابان|بلوار|ایستگاه|پارک‌وی|پارکوی|جاده|میدان/g,'').replace(/[\s‌‍ـ،\-–—َُِٔ]/g,'');
   const expected=(names[id]||'').split('|').filter(Boolean).map(norm);
-  const known=new Set((routes[id]||[]));
+  const known=new Set([...(routes[id]||[]),...(ctx.catalog?.list(id)||[]).map(e=>e.id)]);
   for(const n of map.querySelectorAll('g[data-kind="station"],g[data-kind="major"]')){
    const b=box(n),name=norm(n.getAttribute('aria-label')),match=expected.some(v=>v===name||(v.length>=5&&name.length>=5&&(v.includes(name)||name.includes(v))));
    const stop=n.getAttribute('data-stop');
+   const verified=ctx.catalog?.idsFor(n)||[];if(verified.length){if(!verified.some(x=>known.has(x)))hide(n);continue}
    const close=b&&near(b.x,b.y,expected.length?(match?100:18):45);
    if(!(known.has(stop)||(close&&(!expected.length||match||stationPoints.some(p=>Math.hypot(p.x-b.x,p.y-b.y)<14)))))hide(n);
   }
@@ -95,7 +96,7 @@ window.MetroLineExplorer=function(ctx){
  function makeButton(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
  function render(){if(!active)return;const id=active,g=groupFor(id),strict=isExact(id);details.hidden=false;details.replaceChildren();details.style.setProperty('--route-color',g.color);
  const title=document.createElement('div');title.className='line-explorer-title';title.innerHTML=badge(id);const strong=document.createElement('strong');strong.textContent=label(id);title.append(strong,makeButton('همهٔ خطوط',clear));details.append(title);
- const note=document.createElement('p');note.className='muted';note.textContent=strict?(ctx.catalog?.partial.has(id)?'فهرست ایستگاه‌ها هنوز در دست تکمیل است.':''):'فهرست ایستگاه‌ها؛ نمای اختصاصی این خط هنوز آماده نیست.';if(note.textContent)details.append(note);
+ const note=document.createElement('p');note.className='muted';note.textContent=strict?'فهرست بر پایهٔ مسیر معمول؛ تغییرات موقت سرویس ممکن است متفاوت باشد.':'فهرست بر پایهٔ مسیر معمول؛ نمای اختصاصی این خط هنوز آماده نیست.';if(note.textContent)details.append(note);
  let entries=ctx.catalog?.list(id)||[];if(!entries.length)entries=names[id]?names[id].split('|').map(name=>({name})):Array.isArray(routes[id])?routes[id].filter(s=>by[s]).map(s=>({name:by[s].name,id:s,ids:[s]})):[];
  if(!entries.length){const p=document.createElement('p');p.className='muted';p.textContent='ترتیب ایستگاه‌های این خط هنوز ثبت نشده است.';details.append(p);return}
  const head=document.createElement('div');head.className='line-explorer-order';const h=document.createElement('h3');h.textContent='ایستگاه‌ها · '+fa(entries.length);head.append(h,makeButton('وارونه‌کردن ترتیب',()=>{reverse=!reverse;render()}));details.append(head);
