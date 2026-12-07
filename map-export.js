@@ -1,5 +1,5 @@
 /* Map legend and client-side export. No network upload or location capture. */
-window.MetroMapExport=function({map,vp,relayout,notice}){
+window.MetroMapExport=function({map,vp,relayout,notice,withView}){
  const ns='http://www.w3.org/2000/svg',legendBox={x:1747,y:108,r:2350,b:640};
  const parts=[];
  const inv=map.getCTM()?.inverse();
@@ -48,7 +48,7 @@ window.MetroMapExport=function({map,vp,relayout,notice}){
   legend(withLegend,false);
   try{
    const copy=map.cloneNode(true),orig=[map,...map.querySelectorAll('*')],nodes=[copy,...copy.querySelectorAll('*')];
-   for(let i=0;i<orig.length;i++){const a=orig[i],b=nodes[i];if(!b||!b.style||a.closest('defs'))continue;const st=getComputedStyle(a);for(const k of properties){const v=st.getPropertyValue(k);if(v)b.style.setProperty(k,v,'important')}}
+   for(let i=0;i<orig.length;i++){const a=orig[i],b=nodes[i];if(!b||!b.style||a.closest('defs'))continue;const st=getComputedStyle(a);for(const k of properties){const v=st.getPropertyValue(k);if(v)b.style.setProperty(k,v.replace(/url\(["']?[^)]*#([^)'"\s]+)["']?\)/g,'url(#$1)'),'important')}}
    // Keep the SVG's own clip paths and vector text; remove hit areas and private state.
    for(const n of copy.querySelectorAll('.hit,script,foreignObject'))n.remove();
    copy.setAttribute('xmlns',ns);copy.setAttribute('viewBox',box.join(' '));copy.removeAttribute('tabindex');copy.style.removeProperty('display');
@@ -71,7 +71,9 @@ window.MetroMapExport=function({map,vp,relayout,notice}){
  $('map-export-save').onclick=async()=>{
   const button=$('map-export-save'),status=$('map-export-status');if(button.disabled)return;button.disabled=true;status.textContent='آماده‌سازی خروجی…';
   try{await document.fonts?.ready;const box=$('map-export-view').value==='all'?[0,0,2500,2700]:map.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number);
-   const canvas=await raster(snapshot(box,$('map-export-legend').checked),$('map-export-style').value==='poster');
+   const capture=()=>snapshot(box,$('map-export-legend').checked);
+   const snap=$('map-export-view').value==='all'&&withView?withView(box,capture):capture();
+   const canvas=await raster(snap,$('map-export-style').value==='poster');
    const format=$('map-export-format').value;let blob;if(format==='pdf'){const j=await toBlob(canvas,'image/jpeg',.96);blob=pdf(new Uint8Array(await j.arrayBuffer()),canvas.width,canvas.height)}else blob=await toBlob(canvas,format==='jpg'?'image/jpeg':'image/png',.94);
    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='متروی-نیویورک.'+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='خروجی آماده شد.';
   }catch(e){console.error('Map export failed',e);status.textContent='ساخت خروجی ممکن نشد؛ دوباره تلاش کنید.'}finally{button.disabled=false}
