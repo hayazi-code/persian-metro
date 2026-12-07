@@ -5,6 +5,11 @@ window.MetroLineExplorer=function(ctx){
  const groupFor=id=>groups.find(g=>id==='SI'?g.ids==='SI':g.ids!=='SI'&&g.ids.includes(id));
  const exact={'1':['polyline2744'],'7':['polyline2670','polyline2758','polyline2760'],'G':['polyline2756'],'L':['polyline2644'],
  'E':['polyline2682','polyline2650','focus-blue-e-manhattan','polyline2640'],
+ // Orange services use the standard routes in the station catalog, not the whole color family.
+ 'F':['polyline26622','focus-orange-local-south','polyline2774','line2638','polyline2764','line2750','polyline2666','polyline26661'],
+ 'B':['polyline2672','polyline2674','focus-orange-b-brighton'],
+ 'D':['focus-orange-d-north','focus-orange-bd-south','polyline2722','line2720'],
+ 'M':['polyline2662','polyline2642'],
  'Q':['polyline2636'],
  'N':['polyline2630','focus-yellow-bridge','polyline2692','line2690'],
  'R':['polyline2746','focus-yellow-midtown','line2772','focus-yellow-broadway','polyline2634','polyline2632'],
@@ -30,6 +35,22 @@ window.MetroLineExplorer=function(ctx){
   p.setAttribute('d','M261.4,1149V1407.6L443.4,1512.6V1644.6');
   p.setAttribute('fill','none');p.setAttribute('aria-hidden','true');
   eTrunk.parentNode.insertBefore(p,eTrunk.nextSibling);
+ }
+ // Orange trunk is shared in the original SVG. Split only the highlighting
+ // overlay, leaving original artwork and default full-network map untouched.
+ const orange=map.querySelector('#polyline2664');
+ if(orange){
+  const segments={
+   'focus-orange-local-south':'M463.3,1127.7V1537.7H669.8',
+   'focus-orange-b-brighton':'M1490.4,2473.5l23.6-23.6v-19.3l-218.4-218.4-30.6-53-526.6-526.6h-46.4v-84.9h-238.7v-420H271.4',
+   'focus-orange-d-north':'M453.3,1127.7h-212l.4-424-10-10-.4-125.1,41.7-41.6,70.8-70.8h257.2V118h41',
+   'focus-orange-bd-south':'M453.3,1127.7V1547.7H692v84.9h46.4L916.8,1811'
+  };
+  for(const [id,d] of Object.entries(segments)){
+   const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+   p.id=id;p.setAttribute('class','st24 focus-only-segment');p.setAttribute('d',d);
+   p.setAttribute('fill','none');p.setAttribute('aria-hidden','true');orange.parentNode.insertBefore(p,orange.nextSibling);
+  }
  }
  // Normal local service order, matching the December 2025 map concept, not live schedules.
  const names={
