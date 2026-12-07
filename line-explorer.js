@@ -80,7 +80,7 @@ window.MetroLineExplorer=function(ctx){
  const label=id=>routeMarks[id]?.match(/aria-label="([^"]+)"/)?.[1]||'خط';
  const badge=id=>routeMarks[id]||'';
  function isExact(id){return !!exact[id]&&exact[id].every(x=>map.querySelector('#'+x))}
- function clear(){unfilter();active=null;reverse=false;map.classList.remove('line-focus');for(const n of tracks)n.classList.remove('line-muted','line-lit');for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed','false');details.hidden=true;chip.hidden=true;details.replaceChildren();chip.replaceChildren();ctx.relayout?.()}
+ function clear(){dismissPicker();unfilter();active=null;reverse=false;map.classList.remove('line-focus');for(const n of tracks)n.classList.remove('line-muted','line-lit');for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed','false');details.hidden=true;chip.hidden=true;details.replaceChildren();chip.replaceChildren();ctx.relayout?.()}
  function makeButton(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
  function render(){if(!active)return;const id=active,g=groupFor(id),strict=isExact(id);details.hidden=false;details.replaceChildren();details.style.setProperty('--route-color',g.color);
  const title=document.createElement('div');title.className='line-explorer-title';title.innerHTML=badge(id);const strong=document.createElement('strong');strong.textContent=label(id);title.append(strong,makeButton('همهٔ خطوط',clear));details.append(title);
@@ -91,7 +91,84 @@ window.MetroLineExplorer=function(ctx){
  if(reverse)entries=entries.slice().reverse();const list=document.createElement('ol');list.className='line-explorer-stops';
  for(const entry of entries){const li=document.createElement('li');if(entry.id){li.append(makeButton(entry.name,()=>{select(entry.id,false);center()}))}else li.textContent=entry.name;list.append(li)}details.append(list);
  }
- function activate(id){if(!groupFor(id))return;if(active===id){clear();return}active=id;reverse=false;const g=groupFor(id),strict=isExact(id),set=new Set(exact[id]||[]),classes=g.classes.split(' ');map.classList.add('line-focus');for(const n of tracks){const on=strict?set.has(n.id):classes.some(c=>n.classList.contains(c));n.classList.toggle('line-muted',!on);n.classList.toggle('line-lit',on)}isolate(id,tracks.filter(n=>n.classList.contains('line-lit')));for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed',String(b.dataset.line===id));chip.hidden=false;chip.replaceChildren();const icon=document.createElement('span');icon.innerHTML=badge(id);const msg=document.createElement('span');msg.textContent=strict?label(id):'خطوط هم‌رنگ';const dismiss=makeButton('×',clear);dismiss.setAttribute('aria-label','بازگشت به همهٔ خطوط');chip.append(icon,msg,makeButton('ایستگاه‌ها',showLines),dismiss);render();if(matchMedia('(max-width:700px)').matches)ctx.hideSidebar()}
+ function activate(id){dismissPicker();if(!groupFor(id))return;if(active===id){clear();return}active=id;reverse=false;const g=groupFor(id),strict=isExact(id),set=new Set(exact[id]||[]),classes=g.classes.split(' ');map.classList.add('line-focus');for(const n of tracks){const on=strict?set.has(n.id):classes.some(c=>n.classList.contains(c));n.classList.toggle('line-muted',!on);n.classList.toggle('line-lit',on)}isolate(id,tracks.filter(n=>n.classList.contains('line-lit')));for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed',String(b.dataset.line===id));chip.hidden=false;chip.replaceChildren();const icon=document.createElement('span');icon.innerHTML=badge(id);const msg=document.createElement('span');msg.textContent=strict?label(id):'خطوط هم‌رنگ';const dismiss=makeButton('×',clear);dismiss.setAttribute('aria-label','بازگشت به همهٔ خطوط');chip.append(icon,msg,makeButton('ایستگاه‌ها',showLines),dismiss);render();if(matchMedia('(max-width:700px)').matches)ctx.hideSidebar()}
  // Replace existing decorative route keys in place, preserving the official Persian glyphs.
  oldCards.forEach((card,i)=>{const id=keys[i];if(!id||!groupFor(id))return;const button=document.createElement('button');button.type='button';button.className=card.className;button.innerHTML=card.innerHTML;button.dataset.line=id;button.setAttribute('aria-pressed','false');button.title='نمای '+label(id);button.onclick=()=>activate(id);card.replaceWith(button)});
+ // Direct map tapping uses a screen-space hit radius without adding visible
+ // strokes or overlays. Index source geometry once in stable map coordinates.
+ const trackSet=new Set(tracks);
+ for(const n of tracks)n.classList.add('line-tappable');
+ const picker=document.createElement('div');picker.id='line-tap-picker';picker.hidden=true;picker.setAttribute('role','group');picker.setAttribute('aria-label','انتخاب خط');vp.append(picker);
+ let hitIndex=null;
+ function dismissPicker(){picker.hidden=true;picker.replaceChildren()}
+ function buildHitIndex(){
+  const root=map.getCTM();if(!root)return [];
+  const inverse=root.inverse(),result=[];
+  for(const n of tracks){try{
+   const group=groups.find(g=>g.classes.split(' ').some(k=>n.classList.contains(k)));if(!group)continue;
+   const t=inverse.multiply(n.getCTM()),len=n.getTotalLength();if(!Number.isFinite(len)||len<=0)continue;
+   const count=Math.max(1,Math.ceil(len/4)),points=[];
+   for(let i=0;i<=count;i++){const p=n.getPointAtLength(len*i/count);points.push([t.a*p.x+t.c*p.y+t.e,t.b*p.x+t.d*p.y+t.f])}
+   result.push({node:n,group,points});
+  }catch(_){}}
+  return result;
+ }
+ function distanceTo(entry,x,y){
+  let best=Infinity;const pts=entry.points;
+  for(let i=1;i<pts.length;i++){
+   const [a,b]=pts[i-1],[c,d]=pts[i],dx=c-a,dy=d-b,den=dx*dx+dy*dy;
+   const t=den?Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/den)):0;
+   best=Math.min(best,(x-a-t*dx)**2+(y-b-t*dy)**2);
+  }return Math.sqrt(best);
+ }
+ function visibleTrack(n){
+  if(active)return n.classList.contains('line-lit')&&!n.classList.contains('line-context-hidden');
+  return !n.classList.contains('focus-only-segment');
+ }
+ function chooseAt(ids,event,uncertain){
+  dismissPicker();
+  const head=document.createElement('div');head.className='line-tap-head';
+  const heading=document.createElement('strong');heading.textContent=uncertain?'خطوط هم‌رنگ':'کدام خط؟';
+  const close=makeButton('×',dismissPicker);close.setAttribute('aria-label','بستن انتخاب خط');head.append(heading,close);picker.append(head);
+  if(uncertain){const note=document.createElement('p');note.textContent='مسیر اختصاصی بعضی از این خطوط هنوز مشخص نشده است.';picker.append(note)}
+  const row=document.createElement('div');row.className='line-tap-options';
+  for(const id of ids){const b=makeButton('',()=>{dismissPicker();activate(id)});b.innerHTML=badge(id);b.setAttribute('aria-label',label(id));b.title=label(id);row.append(b)}
+  picker.append(row);picker.hidden=false;
+  const rect=vp.getBoundingClientRect(),w=picker.offsetWidth,h=picker.offsetHeight;
+  picker.style.left=Math.max(8,Math.min(rect.width-w-8,event.clientX-rect.left-w/2))+'px';
+  let y=event.clientY-rect.top-h-14;if(y<8)y=event.clientY-rect.top+14;
+  picker.style.top=Math.max(8,Math.min(rect.height-h-8,y))+'px';
+  picker.querySelector('.line-tap-options button')?.focus({preventScroll:true});
+ }
+ function handleTap(e){
+  dismissPicker();
+  if(e.detail===0||e.target.closest('[data-stop],g[data-kind="station"],g[data-kind="major"],[id^="circle"]'))return false;
+  const glyph=e.target.closest('g[id^="fa-path"][aria-label^="خط "]');
+  if(glyph){const id=keys.find(k=>label(k)===glyph.getAttribute('aria-label'));if(id&&groupFor(id)){activate(id);return true}}
+  const screen=map.getScreenCTM();if(!screen)return false;
+  const inv=screen.inverse(),x=inv.a*e.clientX+inv.c*e.clientY+inv.e,y=inv.b*e.clientX+inv.d*e.clientY+inv.f;
+  const scale=Math.hypot(screen.a,screen.b);if(!(scale>0))return false;
+  if(!hitIndex)hitIndex=buildHitIndex();
+  const tolerance=Math.min(35,Math.max(5,12/scale));
+  const direct=e.target.closest('path,polyline,line');
+  const measured=hitIndex.map(v=>({...v,distance:distanceTo(v,x,y)}));
+  const hits=measured.filter(v=>visibleTrack(v.node)&&v.distance<=tolerance).sort((a,b)=>a.distance-b.distance);
+  const chosen=hits.find(v=>v.node===direct&&trackSet.has(direct))||hits[0];if(!chosen)return false;
+  if(active){clear();return true}
+  const family=keys.filter(k=>groupFor(k)===chosen.group);
+  const matched=family.filter(k=>isExact(k)&&measured.some(v=>v.group===chosen.group&&exact[k].includes(v.node.id)&&v.distance<=Math.max(2.5,chosen.distance+1.5)));
+  const unknown=family.filter(k=>!isExact(k));
+  // For completely mapped families select from only the matching services.
+  // For incomplete families never assert unverified segment membership.
+  const uncertain=unknown.length>0||matched.length===0;
+  const candidates=uncertain?family:matched;
+  if(candidates.length===1){activate(candidates[0]);return true}
+  if(candidates.length>1){chooseAt(candidates,e,uncertain);return true}
+  return false;
+ }
+ map.addEventListener('pointerdown',dismissPicker);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!picker.hidden){dismissPicker();e.preventDefault()}});
+ document.addEventListener('pointerdown',e=>{if(!picker.hidden&&!picker.contains(e.target)&&!map.contains(e.target))dismissPicker()});
+ return {handleTap};
+
 };
