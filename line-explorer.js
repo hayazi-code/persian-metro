@@ -123,8 +123,7 @@ window.MetroLineExplorer=function(ctx){
   }return Math.sqrt(best);
  }
  function visibleTrack(n){
-  if(active)return n.classList.contains('line-lit')&&!n.classList.contains('line-context-hidden');
-  return !n.classList.contains('focus-only-segment');
+  return !n.classList.contains('focus-only-segment')||(!!active&&n.classList.contains('line-lit'));
  }
  function chooseAt(ids,event,uncertain){
   dismissPicker();
@@ -155,7 +154,7 @@ window.MetroLineExplorer=function(ctx){
   const measured=hitIndex.map(v=>({...v,distance:distanceTo(v,x,y)}));
   const hits=measured.filter(v=>visibleTrack(v.node)&&v.distance<=tolerance).sort((a,b)=>a.distance-b.distance);
   const chosen=hits.find(v=>v.node===direct&&trackSet.has(direct))||hits[0];if(!chosen)return false;
-  if(active){clear();return true}
+  if(active&&(chosen.node.classList.contains('line-lit')||hits.some(v=>v.node.classList.contains('line-lit')&&v.distance<=Math.max(2.5,chosen.distance+.75)))){clear();return true}
   const family=keys.filter(k=>groupFor(k)===chosen.group);
   const matched=family.filter(k=>isExact(k)&&measured.some(v=>v.group===chosen.group&&exact[k].includes(v.node.id)&&v.distance<=Math.max(2.5,chosen.distance+1.5)));
   const unknown=family.filter(k=>!isExact(k));
