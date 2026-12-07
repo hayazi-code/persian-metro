@@ -45,3 +45,6 @@ The primary product is an immersive alternate-reality Persian-speaking New York,
 
 ## Route focus refinement
 - Unrelated tracks, transfer connectors, station glyphs and labels are suppressed in focus mode only. Route-specific path mappings now include Q, N, R and W using original paths and derived shared segments; geometry was inspected in source but not visually validated. Do not treat same-color family highlighting as a satisfactory final single-line mode. Remaining unmapped services and station sequences need individual mapping, and the yellow routes need end-to-end visual checks, especially where original SVG geometry is incomplete. Full-network artwork remains unchanged.
+
+## Direct track interaction
+- Tap/click track geometry between stations to activate route focus; tap focused track again to restore full network. Use existing gesture suppression so dragging/pinch does not activate routes, and preserve station click priority. Persian route glyphs also activate routes. A temporary, touch-friendly chooser disambiguates mapped shared segments; incomplete color families are explicitly labeled rather than claiming verified route membership. Hit testing uses source SVG geometry and screen-space tolerance, with no permanent visual overlays. Syntax checked; deployed touch interaction and route membership still require device/geometry QA.
