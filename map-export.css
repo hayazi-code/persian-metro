@@ -1,0 +1,18 @@
+
+#map.metro-legend-off .metro-legend-part{display:none!important}
+#map-output-tools{position:absolute;left:17px;bottom:167px;z-index:4;display:flex;flex-direction:column;gap:5px}
+#map-output-tools button{width:44px;height:42px;padding:0;display:grid;place-items:center;background:var(--panel,#fffaf0);border-color:var(--edge,#d9c9a9);color:var(--ink,#183832);box-shadow:0 2px 7px #203b3020}
+#map-output-tools button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
+#map-export-panel[hidden]{display:none!important}
+#map-export-panel{position:absolute;z-index:60;direction:rtl;left:50%;top:50%;transform:translate(-50%,-50%);width:min(350px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--panel,#fffaf0);color:var(--ink,#183832);border:1px solid var(--edge,#d9c9a9);border-radius:16px;box-shadow:0 12px 40px #173d3744;padding:16px;touch-action:pan-y}
+#map-export-panel .export-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+#map-export-panel h2{margin:0;font-size:20px}
+#map-export-panel label{display:block;margin:10px 0 5px}
+#map-export-panel select{width:100%;min-height:42px;padding:8px;background:var(--soft,#f4eddf);color:var(--ink);border:1px solid var(--edge);border-radius:8px}
+#map-export-panel .export-check{display:flex;align-items:center;gap:8px;margin:14px 0}
+#map-export-panel input{width:18px;height:18px}
+#map-export-panel .export-note,#map-export-status{font-size:12px;line-height:1.8;margin:10px 0}
+#map-export-save{width:100%;min-height:44px;background:var(--green,#153d37);color:var(--gold,#d6bd86)}
+body[data-theme=minimal] #map-export-save{color:var(--ink);background:var(--soft)}
+@media(max-width:700px){#map-output-tools{left:8px;bottom:164px}#map-output-tools button{width:42px;height:42px}#map-export-panel{top:auto;bottom:0;left:0;width:100%;max-height:85%;transform:none;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}}
+body.map-only #map-output-tools,.viewport:fullscreen #map-output-tools{display:none!important}
