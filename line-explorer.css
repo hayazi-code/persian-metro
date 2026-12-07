@@ -22,3 +22,16 @@ body.map-only #line-explorer-chip{display:none!important}
 
 #map .focus-only-segment{visibility:hidden;pointer-events:none}
 #map.line-focus .focus-only-segment.line-lit{visibility:visible!important}
+
+/* Track-tap chooser appears only when route identity needs disambiguation. */
+#map .line-tappable{cursor:pointer}
+#map.dragging .line-tappable{cursor:grabbing}
+#line-tap-picker[hidden]{display:none!important}
+#line-tap-picker{position:absolute;z-index:46;direction:rtl;background:var(--panel,#fffaf0);color:var(--ink,#183832);border:1px solid var(--edge,#d9c9a9);border-radius:14px;padding:8px 10px;box-shadow:0 5px 24px #173d3733;max-width:min(280px,calc(100% - 16px));touch-action:manipulation}
+.line-tap-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px}
+#line-tap-picker button{min-width:44px;min-height:44px;padding:5px;border:1px solid var(--edge,#d9c9a9);background:var(--soft,#f4eddf);color:var(--ink,#183832);border-radius:10px}
+#line-tap-picker .line-tap-head button{min-width:32px;min-height:32px;border:0;background:transparent;font-size:18px}
+#line-tap-picker p{font-size:11px;line-height:1.65;margin:4px 0;color:var(--ink,#183832)}
+.line-tap-options{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.line-tap-options button{display:grid;place-items:center}
+.line-tap-options .route-mark{width:30px;height:30px}
