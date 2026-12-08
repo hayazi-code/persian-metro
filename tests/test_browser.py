@@ -1,0 +1,235 @@
+"""Browser regressions for the actual SVG map; no external service required.
+
+Run from repository root: python -m unittest discover -s tests -v
+"""
+import re
+import threading
+import time
+import unittest
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+ARTIFACTS = ROOT / "qa-artifacts"
+# Explicit inventory rather than relying on the current DOM to define success.
+ROUTES = set("1234567ACEBDFMGJZLNQRWS") | {"SI"}
+
+
+def varint(n):
+    data = bytearray()
+    while n >= 128:
+        data.append((n & 127) | 128)
+        n >>= 7
+    data.append(n)
+    return bytes(data)
+
+
+def number(field, value):
+    return varint(field << 3) + varint(value)
+
+
+def message(field, value):
+    if isinstance(value, str):
+        value = value.encode()
+    return varint((field << 3) | 2) + varint(len(value)) + value
+
+
+def fixture(with_trains=True):
+    """Minimal GTFS-RT FeedMessage with six trips per direction at Franklin Av."""
+    now = int(time.time())
+    result = message(1, message(1, "2.0") + number(3, now))
+    if not with_trains:
+        return result
+    for direction in ("N", "S"):
+        for i in range(6):
+            trip_id = f"fixture-{direction}-{i}"
+            trip = message(1, trip_id) + message(5, "2")
+            arrival = now + 120 + 60 * i + (30 if direction == "S" else 0)
+            stop = (
+                message(2, number(2, arrival))
+                + message(3, number(2, arrival + 20))
+                + message(4, "239" + direction)
+            )
+            dest = message(4, "247" + direction)
+            update = message(1, trip) + message(2, stop) + message(2, dest)
+            result += message(2, message(1, trip_id) + message(3, update))
+    return result
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class MapBrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        ARTIFACTS.mkdir(exist_ok=True)
+        cls.server = ThreadingHTTPServer(
+            ("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT))
+        )
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.origin = f"http://127.0.0.1:{cls.server.server_port}"
+        cls.pw = sync_playwright().start()
+        cls.addClassCleanup(cls.server.server_close)
+        cls.addClassCleanup(cls.server.shutdown)
+        cls.addClassCleanup(cls.pw.stop)
+
+    def open_map(self, device=None, engine="chromium", feed_mode="fixture"):
+        browser = getattr(self.pw, engine).launch()
+        self.addCleanup(browser.close)
+        context = browser.new_context(
+            **(self.pw.devices[device] if device else {"viewport": {"width": 1440, "height": 1000}}),
+            reduced_motion="reduce",
+            service_workers="block",
+        )
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.set_default_timeout(20000)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def intercept(route):
+            url = route.request.url
+            parsed = urlparse(url)
+            if url.startswith(self.origin + "/"):
+                route.continue_()
+            elif parsed.hostname == "api-endpoint.mta.info":
+                if feed_mode == "offline":
+                    route.fulfill(status=503, headers={"access-control-allow-origin": "*"})
+                else:
+                    suffix = parsed.path.lower()
+                    body = fixture(suffix.endswith("gtfs") and feed_mode != "empty")
+                    route.fulfill(status=200, body=body, headers={
+                        "content-type": "application/x-protobuf",
+                        "access-control-allow-origin": "*",
+                    })
+            else:
+                # Fonts and any other third-party assets are intentionally offline.
+                route.abort()
+
+        page.route("**/*", intercept)
+        # Register before navigation so even startup failures retain evidence.
+        def evidence():
+            page.screenshot(path=str(ARTIFACTS / (self._testMethodName + ".png")), timeout=15000)
+            self.assertEqual(errors, [], "Uncaught JavaScript errors")
+        self.addCleanup(evidence)
+        page.goto(self.origin + "/index.html", wait_until="domcontentloaded")
+        expect(page.locator("#map")).to_be_visible(timeout=60000)
+        expect(page.locator("#lines button[data-line]")).to_have_count(24, timeout=60000)
+        expect(page.locator("html")).to_have_attribute("lang", "fa")
+        expect(page.locator("html")).to_have_attribute("dir", "rtl")
+        return page
+
+    def menu(self, page):
+        if page.locator("#toggle").get_attribute("aria-expanded") != "true":
+            page.locator("#toggle").click()
+        expect(page.locator("#lines .route-grid")).to_be_visible()
+
+    def select(self, page, route):
+        self.menu(page)
+        page.locator(f'#lines button[data-line="{route}"]').click()
+        expect(page.locator("#map")).to_have_class(re.compile(r"\bline-focus\b"))
+        expect(page.locator("#line-explorer-details")).to_be_visible()
+        self.assertGreater(page.locator(".line-explorer-stops button[data-station-id]").count(), 0)
+        # Phone route browsing uses a full-width panel, so map overlays stay
+        # hidden until the user returns to the map.
+        chip = page.locator("#line-explorer-chip")
+        if page.viewport_size["width"] <= 700:
+            expect(chip).to_be_hidden()
+        else:
+            expect(chip).to_be_visible()
+        self.assertGreater(page.locator("#map .line-lit").count(), 0)
+        self.assertGreater(page.locator("#map .line-background-dimmed").count(), 0)
+
+    def clear(self, page):
+        page.locator("#line-explorer-details").get_by_role("button", name="همهٔ خطوط").click()
+        expect(page.locator("#map")).not_to_have_class(re.compile(r"\bline-focus\b"))
+        expect(page.locator("#map .line-lit, #map .line-background-dimmed, #map .line-context-dimmed, #map .line-transfer-relevant, #map .line-transfer-muted")).to_have_count(0)
+
+    def test_all_route_controls_select_and_reset(self):
+        page = self.open_map()
+        routes = page.locator("#lines button[data-line]").evaluate_all(
+            "(nodes) => nodes.map(n => n.dataset.line)"
+        )
+        self.assertEqual(set(routes), ROUTES)
+        for route in routes:
+            with self.subTest(route=route):
+                self.select(page, route)
+                self.clear(page)
+
+    def test_f_does_not_highlight_b_brighton(self):
+        page = self.open_map()
+        self.select(page, "F")
+        expect(page.locator("#map #polyline26622")).to_have_class(re.compile(r"\bline-lit\b"))
+        expect(page.locator("#map #polyline2672")).to_have_class(re.compile(r"\bline-background-dimmed\b"))
+        expect(page.locator("#map #polyline2672")).to_have_css("opacity", "0.34")
+        expect(page.locator("#map #focus-orange-b-brighton")).to_have_css("visibility", "hidden")
+        self.clear(page)
+        self.select(page, "B")
+        expect(page.locator("#map #focus-orange-b-brighton")).to_have_class(re.compile(r"\bline-lit\b"))
+        expect(page.locator("#map #polyline26622")).to_have_css("opacity", "0.34")
+
+    def open_franklin(self, page):
+        self.select(page, "2")
+        station = page.locator('.line-explorer-stops button[data-station-id="239"]')
+        expect(station).to_have_count(1)
+        name = station.inner_text()
+        station.click()
+        expect(page.locator("#live-board")).to_be_visible()
+        expect(page.locator("#lb-name")).to_have_text(name)
+        expect(page.locator("#selected-station-ring")).to_be_visible()
+        expect(page.locator("#selected-station-ring")).to_have_attribute("data-anchor", "stop")
+
+    def test_station_board_direction_and_four_train_limit(self):
+        page = self.open_map()
+        self.open_franklin(page)
+        tabs = page.locator(".lb-direction-tabs")
+        expect(tabs.get_by_role("button", name="شمال‌رو")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator(".lb-row")).to_have_count(4)
+        tabs.get_by_role("button", name="جنوب‌رو").click()
+        expect(tabs.get_by_role("button", name="جنوب‌رو")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assertNotRegex(page.locator("#live-board").inner_text(), r"[A-Za-z]")
+        page.locator(".lb-close").click()
+        expect(page.locator("#live-board")).to_be_hidden()
+
+    def test_empty_feed_is_not_an_outage(self):
+        page = self.open_map(feed_mode="empty")
+        self.open_franklin(page)
+        expect(page.locator(".lb-note")).to_contain_text("پیش‌بینی حرکت قطاری")
+        expect(page.locator(".lb-row")).to_have_count(0)
+
+    def test_failed_feeds_do_not_invent_predictions(self):
+        page = self.open_map(feed_mode="offline")
+        self.open_franklin(page)
+        expect(page.locator("#lb-status")).to_contain_text("ارتباط با منبع داده برقرار نشد")
+        expect(page.locator(".lb-row")).to_have_count(0)
+
+    def mobile_smoke(self, device):
+        page = self.open_map(device=device, engine="webkit")
+        self.select(page, "F")
+        self.clear(page)
+        self.open_franklin(page)
+        expect(page.locator(".lb-row")).to_have_count(4)
+        board = page.locator("#live-board").bounding_box()
+        viewport = page.viewport_size
+        self.assertGreaterEqual(board["x"], -1)
+        self.assertLessEqual(board["x"] + board["width"], viewport["width"] + 1)
+        self.assertGreaterEqual(board["y"], -1)
+        self.assertLessEqual(board["y"] + board["height"], viewport["height"] + 1)
+
+    def test_iphone_webkit(self):
+        self.mobile_smoke("iPhone 13")
+
+    def test_ipad_webkit(self):
+        self.mobile_smoke("iPad Mini")
+
+
+if __name__ == "__main__":
+    unittest.main()
