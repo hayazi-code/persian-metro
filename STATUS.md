@@ -12,10 +12,10 @@ Backlog: https://github.com/hayazi-code/persian-metro/issues
 - Live board: north/south direction control, at most four upcoming trains in a selected direction, and an unknown-direction option when relevant. Production feed coverage, freshness, CORS behavior and Worker deployment remain unverified.
 - Full-width phone line/station panel, automatic zoom-dependent labels, five themes, safe-area/fullscreen behavior and opt-in schematic location are implemented. Browser emulation passed; physical iPhone/iPad verification remains pending.
 - Route-isolation release: PR #18 was merged to `main` as `b5890cc2cec52e41792ae831b0bf628a2bcc3147`. GitHub Pages was directly verified after propagation: the new route script loaded and Line 6 lit only its explicit path rather than the old green color family.
-- Local candidate validation passed 11 Playwright checks in Chromium and WebKit with mocked GTFS-RT, including route controls, F/B isolation, station/ring behavior, arrivals and iPhone/iPad emulation. The reusable QA/CI foundation is still awaiting its own merge; do not treat mocked results as live-feed or physical-device verification.
+- Browser QA foundation: PR #8 was merged to `main` as `055a243f625d4023255a16e168e66d20fee43c73`. Local validation passed 11 Playwright checks in Chromium and WebKit with mocked GTFS-RT, covering route controls, F/B isolation, station/ring behavior, arrivals and iPhone/iPad emulation. Its first remote browser-QA run (#9) is in progress; mocked results are not live-feed or physical-device verification.
 
 ## Next actions
-1. #1 merge the reviewed QA/CI foundation and confirm its first remote run; #3 audit station identities and dots.
+1. #1 confirm the first remote browser-QA run; #3 audit station identities and dots.
 2. #4 verify live arrival coverage/freshness; #5 establish an independently verified preview/release path.
 3. #6 complete the incremental localization and maintainability audit before any Bengali implementation.
 
