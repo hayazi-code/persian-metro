@@ -4,6 +4,17 @@ window.MetroLineExplorer=function(ctx){
  const groups=[{ids:'123',classes:'st4 st15',color:'#d82428'},{ids:'456',classes:'st21 st26',color:'#00933c'},{ids:'7',classes:'st10 st27',color:'#b933ad'},{ids:'ACE',classes:'st3 st16',color:'#0039a6'},{ids:'BDFM',classes:'st1 st23 st24',color:'#ff6319'},{ids:'G',classes:'st25',color:'#6cbe45'},{ids:'JZ',classes:'st5 st28',color:'#996633'},{ids:'L',classes:'st7',color:'#888b90'},{ids:'NQRW',classes:'st6 st13 st14',color:'#fccc0a'},{ids:'S',classes:'st20',color:'#808183'},{ids:'SI',classes:'st19 st29',color:'#006bb6'}];
  const groupFor=id=>groups.find(g=>id==='SI'?g.ids==='SI':g.ids!=='SI'&&g.ids.includes(id));
  const exact={'1':['polyline2744'],'7':['polyline2670','polyline2758','polyline2760'],'G':['polyline2756'],'L':['polyline2644'],
+ '2':['polyline2678','focus-red-2-trunk','path2738'],
+ '3':['polyline2736','polyline2770'],
+ '4':['polyline2648','focus-green-4-south-link','polyline2794','polyline2626'],
+ '5':['polyline2694','focus-green-45-trunk','polyline2796','polyline2798'],
+ '6':['polyline2646'],
+ 'A':['polyline2726','polyline2730','polyline2776','polyline2680','polyline2686'],
+ 'C':['polyline2732','polyline2730','focus-blue-c-brooklyn','polyline2792'],
+ 'J':['polyline2698'],
+ 'Z':['polyline2742','focus-brown-jz-south'],
+ 'S':['line2676','line2800','polyline2684'],
+ 'SI':['polyline2714'],
  'E':['polyline2682','polyline2650','focus-blue-e-manhattan','polyline2640'],
  // Orange services use the standard routes in the station catalog, not the whole color family.
  'F':['polyline26622','focus-orange-local-south','polyline2774','line2638','polyline2764','line2750','polyline2666','polyline26661'],
@@ -16,6 +27,23 @@ window.MetroLineExplorer=function(ctx){
  'W':['polyline2628','line2772','focus-yellow-broadway','focus-yellow-whitehall','path47686']};
  // Focus-only segments reproduce shared portions of existing SVG paths without
  // displaying their unrelated continuations. Coordinates are source-map units.
+ // Crop source polylines at service junctions rather than lighting an entire
+ // color family. Regular map-era patterns; peak-only branches are not inferred.
+ const routeSegments=[
+  ['focus-red-2-trunk','polyline2736','st15',d=>d.replace('M379.6,574.3h75.4v181.3','M455,621.2v134.4')],
+  ['focus-green-45-trunk','polyline2648','st26',()=> 'M605.1,633.7V1241.6l-20,20v443.1l-8.1,8.1'],
+  ['focus-green-4-south-link','polyline2796','st26',()=> 'M583,1706.7L557.7,1732V1832.3'],
+  ['focus-blue-c-brooklyn','polyline2776','st3',()=> 'M835.1,1940v9.2h188.6l38.4-38.4'],
+  ['focus-brown-jz-south','polyline2698','st5',()=> 'M927.8,1581H638v139l-16,16v110.5']
+ ];
+ for(const [id,sourceId,cls,crop] of routeSegments){
+  const source=map.querySelector('#'+sourceId);if(!source)continue;
+  const d=source.getAttribute('d'),part=crop(d);
+  if(!part||part===d)continue;
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.id=id;p.setAttribute('class',cls+' focus-only-segment');p.setAttribute('d',part);
+  p.setAttribute('fill','none');p.setAttribute('aria-hidden','true');source.parentNode.insertBefore(p,source.nextSibling);
+ }
  const source=map.querySelector('#polyline2636');
  if(source){
   const shared={
@@ -129,14 +157,14 @@ window.MetroLineExplorer=function(ctx){
  function makeButton(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
  function render(){if(!active)return;const id=active,g=groupFor(id),precise=isExact(id);details.hidden=false;details.replaceChildren();details.style.setProperty('--route-color',g.color);
  const title=document.createElement('div');title.className='line-explorer-title';title.innerHTML=badge(id);const strong=document.createElement('strong');strong.textContent=label(id);title.append(strong,makeButton('همهٔ خطوط',clear));details.append(title);
- const note=document.createElement('p');note.className='muted line-route-note';note.textContent=precise?'فهرست بر پایهٔ مسیر معمول؛ تغییرات موقت سرویس ممکن است متفاوت باشد.':'تا تکمیل مسیر اختصاصی، خطوط هم‌رنگ برجسته می‌شوند. فهرست بر پایهٔ مسیر معمول است.';details.append(note);const info=document.createElement('details');info.className='line-route-info';const summary=document.createElement('summary');summary.textContent=precise?'دربارهٔ مسیر':'برجسته‌سازی: خطوط هم‌رنگ';const explanation=document.createElement('p');explanation.textContent=note.textContent;info.append(summary,explanation);details.append(info);
+ const note=document.createElement('p');note.className='muted line-route-note';note.textContent=precise?'فهرست بر پایهٔ مسیر معمول؛ تغییرات موقت سرویس ممکن است متفاوت باشد.':'مسیر اختصاصی این خط در دسترس نیست؛ فقط فهرست ایستگاه‌ها نمایش داده می‌شود.';details.append(note);const info=document.createElement('details');info.className='line-route-info';const summary=document.createElement('summary');summary.textContent=precise?'دربارهٔ مسیر':'مسیر در دسترس نیست';const explanation=document.createElement('p');explanation.textContent=note.textContent;info.append(summary,explanation);details.append(info);
  let entries=ctx.catalog?.list(id)||[];if(!entries.length)entries=names[id]?names[id].split('|').map(name=>({name})):Array.isArray(routes[id])?routes[id].filter(s=>by[s]).map(s=>({name:by[s].name,id:s,ids:[s]})):[];
  if(!entries.length){const p=document.createElement('p');p.className='muted';p.textContent='ترتیب ایستگاه‌های این خط هنوز ثبت نشده است.';details.append(p);return}
  const head=document.createElement('div');head.className='line-explorer-order';const h=document.createElement('h3');h.textContent='ایستگاه‌ها · '+fa(entries.length);head.append(h,makeButton('وارونه‌کردن ترتیب',()=>{reverse=!reverse;render()}));details.append(head);
  if(reverse)entries=entries.slice().reverse();const list=document.createElement('ol');list.className='line-explorer-stops';
  for(const entry of entries){const li=document.createElement('li');if(entry.id){const b=makeButton(entry.name,()=>{selectedEntry=entry.id;for(const other of list.querySelectorAll('button[data-station-id]'))other.setAttribute('aria-current',String(other.dataset.stationId===selectedEntry));ctx.openEntry(entry,id)});b.dataset.stationId=entry.id;b.setAttribute('aria-current',String(selectedEntry===entry.id));li.append(b)}else li.textContent=entry.name;list.append(li)}details.append(list);
  }
- function activate(id,fromMenu=false){dismissPicker();if(!groupFor(id))return;if(active===id){clear();return}clear();active=id;reverse=false;grid.hidden=true;const g=groupFor(id),precise=isExact(id),set=new Set(exact[id]||[]),classes=g.classes.split(' ');map.classList.add('line-focus');for(const n of tracks){const synthetic=n.classList.contains('focus-only-segment');const on=precise?set.has(n.id):!synthetic&&classes.some(c=>n.classList.contains(c));n.classList.toggle('line-background-dimmed',!on&&!synthetic);n.classList.toggle('line-lit',on)}emphasizeContext(id,tracks.filter(n=>n.classList.contains('line-lit')));for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed',String(b.dataset.line===id));chip.hidden=false;chip.replaceChildren();const routeSeg=document.createElement('span');routeSeg.className='line-chip-route';routeSeg.innerHTML=badge(id);const msg=document.createElement('span');msg.textContent=label(id);if(!precise){routeSeg.title='خطوط هم‌رنگ برجسته شده‌اند؛ مسیر اختصاصی هنوز کامل نیست.';routeSeg.setAttribute('aria-label',label(id)+' · خطوط هم‌رنگ')}routeSeg.append(msg);const stationsBtn=makeButton('ایستگاه‌ها',showLines);stationsBtn.className='chip-stations';const dismiss=makeButton('×',clear);dismiss.className='chip-close';dismiss.setAttribute('aria-label','بازگشت به همهٔ خطوط');chip.append(routeSeg,stationsBtn,dismiss);render();if(!fromMenu&&matchMedia('(max-width:700px)').matches)ctx.hideSidebar()}
+ function activate(id,fromMenu=false){dismissPicker();if(!groupFor(id))return;if(active===id){clear();return}clear();active=id;reverse=false;grid.hidden=true;const precise=isExact(id),set=new Set(exact[id]||[]);map.classList.add('line-focus');for(const n of tracks){const synthetic=n.classList.contains('focus-only-segment');const on=precise&&set.has(n.id);n.classList.toggle('line-background-dimmed',!on&&!synthetic);n.classList.toggle('line-lit',on)}emphasizeContext(id,tracks.filter(n=>n.classList.contains('line-lit')));for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed',String(b.dataset.line===id));chip.hidden=false;chip.replaceChildren();const routeSeg=document.createElement('span');routeSeg.className='line-chip-route';routeSeg.innerHTML=badge(id);const msg=document.createElement('span');msg.textContent=label(id);if(!precise){routeSeg.title='مسیر اختصاصی این خط در دسترس نیست.';routeSeg.setAttribute('aria-label',label(id)+' · مسیر در دسترس نیست')}routeSeg.append(msg);const stationsBtn=makeButton('ایستگاه‌ها',showLines);stationsBtn.className='chip-stations';const dismiss=makeButton('×',clear);dismiss.className='chip-close';dismiss.setAttribute('aria-label','بازگشت به همهٔ خطوط');chip.append(routeSeg,stationsBtn,dismiss);render();if(!fromMenu&&matchMedia('(max-width:700px)').matches)ctx.hideSidebar()}
  // Replace existing decorative route keys in place, preserving the official Persian glyphs.
  oldCards.forEach((card,i)=>{const id=keys[i];if(!id||!groupFor(id))return;const button=document.createElement('button');button.type='button';button.className=card.className;button.innerHTML=card.innerHTML;button.dataset.line=id;button.setAttribute('aria-pressed','false');button.title='نمای '+label(id);button.onclick=()=>activate(id,true);card.replaceWith(button)});
  // Direct map tapping uses a screen-space hit radius without adding visible
@@ -216,8 +244,8 @@ window.MetroLineExplorer=function(ctx){
  document.addEventListener('pointerdown',e=>{if(!picker.hidden&&!picker.contains(e.target)&&!map.contains(e.target))dismissPicker()});
  function distanceToRoute(id,x,y){
   if(!hitIndex)hitIndex=buildHitIndex();
-  const g=groupFor(id),precise=isExact(id),ids=exact[id]||[];
-  let d=Infinity;for(const v of hitIndex)if(precise?ids.includes(v.node.id):v.group===g&&!v.node.classList.contains('focus-only-segment'))d=Math.min(d,distanceTo(v,x,y));
+  const precise=isExact(id),ids=exact[id]||[];
+  let d=Infinity;for(const v of hitIndex)if(precise&&ids.includes(v.node.id))d=Math.min(d,distanceTo(v,x,y));
   return d;
  }
  return {handleTap,distanceToRoute,activeRoute:()=>active};
