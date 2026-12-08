@@ -277,7 +277,10 @@ let stationAnchor=null,stationRing=null,stationDotIndex=null,stationFocusToken=0
 const labelKinds=new Set(['station','major','road','geo','park','airport','rail','water','borough']);
 const coreHub=/میدان تایمز|گرند سنترال|ایستگاه پن|میدان یونیون|مرکز بارکلیز|جکسون هایتس|ورزشگاه یانکی|تقاطع برادوی|خیابان فلت‌بوش ـ دانشگاه بروکلین|میدان کلمبوس|مرکز تجارت|خیابان جی ـ متروتک|میدان کورت/;
 const airportMain=/^فرودگاه (جان اف کندی|لاگواردیا)$/;
-const airportSymbolIds=['path14452','path41640','path41656','path41672','path41688','path42925'];
+// All airport pictogram backgrounds, including the LaGuardia transfers.
+const airportSymbolIds=["path14452","path14492","path47503","path47527","path47539","path14460-7","path47613","path47635","path47649","path47663","path41624","path41640","path41656","path41672","path41688","path42925","path14452-1","path69036"];
+// Single-line transfer labels sit to the right of their original pictogram.
+const airportTransferIcons={"fa-new_11704":"path47503","fa-new_11711":"path47527","fa-new_11718":"path47539","fa-new_11725":"path14460-7","fa-new_11728":"path14492","fa-new_11736":"path47613","fa-new_11744":"path47635","fa-new_11796":"path41640","fa-new_12076":"path69036"};
 function mapBox(el,rootInverse){
  const b=el.getBBox(),m=rootInverse.multiply(el.getCTM());
  const x=b.x,y=b.y,w=b.width,h=b.height;
@@ -307,7 +310,7 @@ function labelVisibility(item,on){
  item.el.style.visibility=on?item.originalVisibility:'hidden';
 }
 function buildLabelScene(){
- const rootInverse=map.getCTM().inverse(),items=[],obstacles=[];
+ const rootInverse=map.getCTM().inverse(),items=[],obstacles=[],airportBoxes=new Map();
  const edits={
   'fa-new_12069':[-5,-5,.82], // JFK title: center above plane, inside terminal loop.
   'pilot-fa-26':[-17,9,1], // New Lots terminus: clear the airport-transfer pictogram.
@@ -340,9 +343,10 @@ function buildLabelScene(){
    if(![b.x,b.y,b.r,b.b].every(Number.isFinite)||b.r<=b.x||b.b<=b.y)continue;
    if(el.id.startsWith('circle')&&(b.r-b.x>19||b.b-b.y>19))continue;
    obstacles.push(b);
+   if(airportSymbolIds.includes(el.id))airportBoxes.set(el.id,b);
   }catch(_){}
  }
- return {items,obstacles};
+ return {items,obstacles,airportBoxes};
 }
 function scheduleLabelLayout(){
  if(labelFrame||labelDisabled)return;
@@ -395,15 +399,21 @@ function layoutMapLabels(){
   const cap=core?6.5:kind==='major'?3.2:kind==='station'?1.6:airport?3:1;
   const zoomScale=target?Math.max(1,Math.min(cap,target/naturalHeight)):1;
   const s=edit[2]*zoomScale;
-  const b=moveBox(box,edit[0],edit[1],s);
+  let transferDx=0;
+  const icon=labelScene.airportBoxes.get(airportTransferIcons[item.el.id]);
+  if(icon){
+   const originalBox=moveBox(box,edit[0],edit[1],s);
+   transferDx=Math.max(0,icon.r+Math.max(2.5,3/scale)-originalBox.x);
+  }
+  const b=moveBox(box,edit[0]+transferDx,edit[1],s);
   if(!overlaps(b,extent)|| (isStation&&!selectedLabel&&naturalHeight*zoomScale<4.4)){
    labelVisibility(item,false);continue;
   }
   const priority=selectedLabel?110:core?100:kind==='major'?90:airport?86:kind==='station'?80:kind==='borough'?72:kind==='airport'?64:kind==='park'?58:kind==='water'?54:kind==='rail'?45:kind==='geo'?40:30;
-  candidates.push({item,b,s,priority:priority-(mutedContext?8:0),detail});
+  candidates.push({item,b,s,priority:priority-(mutedContext?8:0),detail,transferDx,icon});
  }
  candidates.sort((a,b)=>b.priority-a.priority||a.item.box.y-b.item.box.y||a.item.box.x-b.item.box.x);
- for(const {item,b,s,detail} of candidates){
+ for(const {item,b,s,detail,transferDx,icon} of candidates){
   const kind=item.kind;
   const pad=(detail?1:1.3)/scale;
   // Prefer original cartographic anchors; permit only small, local shifts at detailed scales.
@@ -417,8 +427,9 @@ function layoutMapLabels(){
   let placed=false;
   for(const [dx,dy] of choices){
    const test=moveBox(b,dx,dy);
+   if(icon&&test.x<icon.r+Math.max(2.5,3/scale)-.001)continue;
    if(blocked(test,pad))continue;
-   labelTransform(item,item.edit[0]+dx,item.edit[1]+dy,s);
+   labelTransform(item,item.edit[0]+transferDx+dx,item.edit[1]+dy,s);
    labelVisibility(item,true);reserve(test,pad);placed=true;break;
   }
   if(!placed)labelVisibility(item,false);
