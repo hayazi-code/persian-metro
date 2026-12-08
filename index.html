@@ -237,11 +237,18 @@ body:not(.map-only){padding-bottom:0}
 body:not(.map-only) .zoom-controls{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 @media(max-width:700px){
  body:not(.map-only){--masthead-clearance:28px}
- body:not(.map-only) header{align-items:center;padding-block:7px 9px}
+ body:not(.map-only) header{grid-template-columns:40px minmax(0,1fr) auto;align-items:center;padding-block:8px 10px}
+ body:not(.map-only) header .logo{width:40px;height:40px;flex-basis:40px}
+ body:not(.map-only) header .brand{font-size:clamp(23px,7.2vw,32px);line-height:1.65}
  body:not(.map-only) header .logo,body:not(.map-only) header .brand-stack,body:not(.map-only) header .header-meta{align-self:center}
  body:not(.map-only):not([data-theme=modern]):not([data-theme=minimal]) header .brand{transform:translateY(-7px)}
  body:not(.map-only) .zoom-controls{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
  body.sidebar-open:not(.map-only) #mobile-map-info{padding-bottom:env(safe-area-inset-bottom,0px)}
+}
+@media(max-width:340px){
+ body:not(.map-only) header{grid-template-columns:36px minmax(0,1fr) auto;gap:5px}
+ body:not(.map-only) header .logo{width:36px;height:36px;flex-basis:36px}
+ body:not(.map-only) header .brand{font-size:23px}
 }
 @media(display-mode:standalone) and (orientation:portrait) and (max-width:700px){
  body:not(.map-only){--masthead-clearance:32px}
