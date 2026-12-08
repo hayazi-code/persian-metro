@@ -6,7 +6,7 @@ body[data-theme=sleek]{--green:#172b32;--gold:#8ce1cc;--ink:#edf4f2;--muted:#b4c
 body[data-theme=modern]{--green:#086e76;--gold:#bde5dd;--ink:#17454b;--muted:#4e7074;--panel:#f8ffff;--soft:#e3f2f1;--edge:#bedbd9;--accent:#087e83;--mapfilter:none}
 body[data-theme=minimal]{--green:#fff;--gold:#b8c4c1;--ink:#263632;--muted:#5d6c68;--panel:#fff;--soft:#f4f5f5;--edge:#dce3e1;--accent:#47675f;--mapfilter:none}
 body[data-theme]{--paper:var(--panel);--pale:var(--soft);--line:var(--edge)}
-body[data-theme] :is(aside,.toolbar,.status,.panel,.results button,#live-board){background:var(--panel);color:var(--ink);border-color:var(--edge)}
+body[data-theme] :is(aside,.toolbar,.panel,.results button,#live-board){background:var(--panel);color:var(--ink);border-color:var(--edge)}
 body[data-theme] :is(button,input,select){border-color:var(--edge)}
 body[data-theme] :is(.notice,.tabs,#live-board .lb-dir){background:var(--soft);color:var(--ink);border-color:var(--edge)}
 body[data-theme] :is(.panel button,.toolbar button,.zoom-controls button,#live-board button){background:var(--panel);color:var(--ink)}
@@ -21,8 +21,6 @@ body[data-theme=classic] header{background-image:linear-gradient(105deg,transpar
 body[data-theme=modern] :is(button,.notice){border-radius:12px}
 body[data-theme=sleek] :is(button,.notice){border-radius:10px}
 body[data-theme=minimal] :is(button,.notice){box-shadow:none;border-radius:4px}
-body[data-density=low] :is(.map-hint,.side-bottom,.eyebrow){display:none}
-body[data-density=max] .map-hint{opacity:1}
 #creative-settings[hidden],#creative-location-status[hidden],#creative-marker[hidden],#creative-label[hidden]{display:none!important}
 #creative-settings{position:absolute;z-index:70;inset-inline-end:12px;top:12px;width:min(360px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;direction:rtl;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:18px;padding:18px;box-shadow:0 12px 40px #173d3733}
 #creative-settings h2{font-size:20px;margin:0}.creative-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -103,3 +101,20 @@ body[data-theme] #creative-marker-choices{display:grid;grid-template-columns:rep
 body[data-theme] #creative-marker-choices{display:block}
 .creative-single-marker{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border:1px solid var(--edge);border-radius:10px;background:var(--soft);font-size:12px}
 .creative-single-marker svg{width:96px;height:auto;display:block}
+
+/* Native radio semantics, visible RTL choices, no iOS picker overlay. */
+#creative-settings .creative-density{padding:0;border:0;margin:14px 0;min-width:0}
+#creative-settings .creative-density legend{font-size:14px;font-weight:700;padding:0}
+#creative-density-help{font-size:12px;color:var(--muted);line-height:1.8;margin:4px 0 10px}
+.creative-density-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#creative-settings .creative-density-options label{position:relative;display:block;margin:0;min-width:0;cursor:pointer}
+.creative-density-options input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}
+.creative-density-options span{display:grid;place-items:center;min-height:44px;border:1px solid var(--edge);border-radius:9px;padding:6px 2px;color:var(--ink);background:var(--panel);font-size:13px;pointer-events:none}
+.creative-density-options input:checked+span{background:var(--green);color:var(--gold);border-color:var(--green);font-weight:700;box-shadow:inset 0 0 0 2px var(--gold)}
+body[data-theme=minimal] .creative-density-options input:checked+span{background:var(--ink);color:#fff;border-color:var(--ink)}
+.creative-density-options input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+@media all{
+ body:not(.map-only) #creative-tools{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+ body:not(.map-only) #creative-location-status{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ body:not(.map-only) #creative-settings{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+}
