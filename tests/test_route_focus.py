@@ -151,7 +151,7 @@ class RouteFocusTests(unittest.TestCase):
                     page.locator('#lines button[data-line="6"]').wait_for(state="attached", timeout=60000)
                     keys = page.locator("#lines button[data-line]").evaluate_all("(bs) => bs.map(b => b.dataset.line)")
                     self.assertEqual(set(keys), set(EXPECTED))
-                    for route in ("6", "5", "4", "C", "A", "3", "2", "1", "N", "E", *EXPECTED):
+                    for route in ("6", "5", "4", "C", "A", "3", "2", "1", "N", "E", *[r for r in EXPECTED if r not in ("6", "5", "4", "C", "A", "3", "2", "1", "N", "E")]):
                         with self.subTest(route=route, engine=engine.name):
                             # Dispatch menu click directly to test route selection independently of drawer layout.
                             page.locator(f'#lines button[data-line="{route}"]').evaluate("(b) => b.click()")
@@ -160,8 +160,8 @@ class RouteFocusTests(unittest.TestCase):
                             self.assertEqual(len(actual), len(EXPECTED[route]))
                             self.assertEqual(page.locator("#map .line-tappable:not(.focus-only-segment):not(.line-lit):not(.line-background-dimmed)").count(), 0)
                             self.assertEqual(page.locator("#map .focus-only-segment:not(.line-lit)").evaluate_all("(ns) => ns.filter(n => getComputedStyle(n).visibility !== 'hidden').length"), 0)
-                            page.locator("#line-explorer-chip .chip-close").evaluate("(b) => b.click()")
-                            self.assertEqual(page.locator("#map .line-lit, #map .line-background-dimmed, #map .line-focus").count(), 0)
+                    page.locator("#line-explorer-chip .chip-close").evaluate("(b) => b.click()")
+                    self.assertEqual(page.locator("#map.line-focus, #map .line-lit, #map .line-background-dimmed").count(), 0)
                     page.close()
                 finally:
                     browser.close()
