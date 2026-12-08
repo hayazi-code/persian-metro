@@ -24,7 +24,7 @@ class PhonePolishTests(unittest.TestCase):
                         page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin) else r.abort())
                         page.goto(origin)
                         page.locator("#creative-open").wait_for(timeout=60000)
-                        expect(page.locator(".status")).to_be_hidden()
+                        expect(page.locator(".status, #viewLabel")).to_have_count(0)
                         page.locator("#creative-open").click()
                         for value in ("low", "max", "normal"):
                             radio = page.locator(f'input[name="map-density"][value="{value}"]')
