@@ -89,3 +89,14 @@ test('minor finger wobble remains a tap, cancellation clears queued motion',()=>
  fire('pointerdown',2,100,100);fire('pointermove',2,130,100,undefined,false);fire('pointercancel',2,130,100);
  assert.equal(ctx.suppress,true);assert.equal(stats().queued,0);
 });
+
+test('adaptive labels skip a queued pass during drag and resume afterward',()=>{
+ const first=source.indexOf('function scheduleLabelLayout(){'),last=source.indexOf('function layoutMapLabels(){',first);
+ assert.ok(first>=0&&last>first);
+ let dragging=false,layouts=0;const frames=[];
+ const ctx=vm.createContext({map:{classList:{contains:()=>dragging}},requestAnimationFrame:f=>(frames.push(f),frames.length),layoutMapLabels:()=>layouts++});
+ vm.runInContext('let labelFrame=0,labelDisabled=false,labelScene=null;'+source.slice(first,last),ctx);
+ ctx.scheduleLabelLayout();dragging=true;frames.shift()();ctx.scheduleLabelLayout();
+ assert.equal(layouts,0);assert.equal(frames.length,0);
+ dragging=false;ctx.scheduleLabelLayout();frames.shift()();assert.equal(layouts,1);
+});
