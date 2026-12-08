@@ -14,6 +14,8 @@ Backlog: https://github.com/hayazi-code/persian-metro/issues
 - Five themes, three label densities, no decorative masthead illustrations or floating zoom hints. Opt-in client-side location is schematic nearest-station anchoring using limited Brooklyn pilot coordinates; not calibrated citywide GPS.
 - Source checks reported for recent patches, but end-to-end browser/device tests and production verification are not established. Do not equate syntax checks with visual correctness.
 
+- iPhone gesture repair (branch fix/iphone-pan-responsiveness): ignores descendant capture transfer, batches SVG view updates to animation frames, defers adaptive label collision layout until release, and preserves tap/pinch transitions. Six gesture simulations and label scheduler simulation passed against branch source in JS harness; inline script parses. Physical Safari and deployment verification pending.
+
 ## Next actions
 1. #1 browser regression tests / CI; #2 route geometry audit and generalized fixes.
 2. #3 station crosswalk audit; #4 live data verification.
