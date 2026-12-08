@@ -1,4 +1,5 @@
 """Phone masthead, footer and simplified preferences. Requires Playwright."""
+import re
 import threading
 import unittest
 from functools import partial
@@ -46,6 +47,35 @@ class PhonePolishTests(unittest.TestCase):
                         if width <= 700:
                             self.assertAlmostEqual(page.locator(".viewport").bounding_box()["y"] + page.locator(".viewport").bounding_box()["height"], height, delta=2)
                             self.assertTrue(page.locator("header").evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"))
+                        # Use the installed-app fallback in WebKit, which cannot
+                        # reproduce the physical iOS status bar/safe areas.
+                        page.evaluate("Object.defineProperty(navigator, 'standalone', {value: true, configurable: true})")
+                        page.locator("#creative-open").click()
+                        page.locator("#creative-theme").select_option("sleek")
+                        page.locator("#creative-close").click()
+                        page.locator("#full").click()
+                        expect(page.locator("html")).to_have_class(re.compile(r"\bmetro-map-fullscreen\b"))
+                        box = page.locator(".viewport").bounding_box()
+                        self.assertAlmostEqual(box["x"], 0, delta=2)
+                        self.assertAlmostEqual(box["y"], 0, delta=2)
+                        self.assertAlmostEqual(box["width"], width, delta=2)
+                        self.assertAlmostEqual(box["height"], height, delta=2)
+                        colors = page.evaluate("""() => ({
+                            root: getComputedStyle(document.documentElement).backgroundColor,
+                            body: getComputedStyle(document.body).backgroundColor,
+                            map: getComputedStyle(document.querySelector('.viewport')).backgroundColor,
+                            top: getComputedStyle(document.querySelector('.viewport'), '::before').backgroundColor,
+                            meta: document.querySelector('meta[name="theme-color"]').content
+                        })""")
+                        self.assertEqual(colors["root"], "rgb(11, 20, 44)")
+                        self.assertEqual(colors["root"], colors["body"])
+                        self.assertEqual(colors["root"], colors["map"])
+                        self.assertEqual(colors["root"], colors["top"])
+                        self.assertEqual(colors["meta"], "#0b142c")
+                        expect(page.locator("#exit-map-only")).to_be_visible()
+                        page.locator("#exit-map-only").click()
+                        expect(page.locator("html")).not_to_have_class(re.compile(r"\bmetro-map-fullscreen\b"))
+                        self.assertEqual(page.locator('meta[name="theme-color"]').get_attribute("content"), "#153d37")
                         page.close()
             finally:
                 browser.close()
