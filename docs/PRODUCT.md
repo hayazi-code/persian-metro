@@ -1,11 +1,11 @@
 # Product, design and language standards
 
 ## Mission
-An immersive alternate-reality Persian-speaking New York subway map, not a navigation replacement. Prioritize authentic contemporary Iranian transit language, coherent visual identity, exploration and delight. Keep practical live transit information complementary.
+An immersive alternate-reality Persian-speaking New York subway map, not a navigation replacement. Prioritize idiomatic contemporary Persian transit language accessible to Persian speakers across national communities, coherent visual identity, exploration and delight. Keep practical live transit information complementary.
 
 ## Non-negotiable
 - Preserve established SVG cartography, route colors, station dots and map geometry. Do not redraw the whole map for isolated UI fixes.
-- Persian passenger-facing text, route badges, numbers, controls, errors and announcements; no English fallback. Natural Iranian terminology, RTL, correct نیم‌فاصله and ezafe; Estedad UI and selective readable Nastaliq. Use دانشگاه rather than کالج for college station names; preserve approved spellings. Do not introduce new transliterations without checking the approved catalog.
+- Persian passenger-facing text, route badges, numbers, controls, errors and announcements; no English fallback. Natural Persian terminology without nationality-exclusive interface labels, RTL, correct نیم‌فاصله and ezafe; Estedad UI and selective readable Nastaliq. Use دانشگاه rather than کالج for college station names; preserve approved spellings. Do not introduce new transliterations without checking the approved catalog.
 - Selected service is emphasized, other lines remain dimmed but visible and tappable. No wrong-service emphasis or misleading shared-color claims. Clearing restores network. Preserve station priority during tap vs pan/pinch.
 - Station ring anchored to true SVG glyph, never moving label text. If mapping is uncertain, fail closed or explicitly indicate uncertainty.
 - Line-first navigation, reversible station sequence, no search, separate station tab, guide, planner or export UI unless user reinstates them. Optional map legend. Arrival display separates directions with four predictions maximum per selected direction; distinguish stale/unavailable/no-trains.
