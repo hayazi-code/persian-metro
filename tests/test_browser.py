@@ -158,6 +158,16 @@ class MapBrowserTests(unittest.TestCase):
             "(nodes) => nodes.map(n => n.dataset.line)"
         )
         self.assertEqual(set(routes), ROUTES)
+        self.assertEqual(len(routes), 24)
+        self.menu(page)
+        families = page.locator("#lines .route-family").evaluate_all(
+            "(rows) => rows.map(row => Array.from(row.querySelectorAll('button[data-line]'), b => b.dataset.line))"
+        )
+        self.assertEqual(families, [list(x) for x in ("123", "456", "7", "ACE", "BDFM", "G", "JZ", "L", "NQRW", "S")] + [["SI"]])
+        buttons = page.locator("#lines .route-family button")
+        self.assertTrue(buttons.evaluate_all(
+            "(bs) => bs.every(b => b.textContent.trim() === '' && b.querySelector('svg.route-mark') && b.getAttribute('aria-label').startsWith('خط ') && b.getBoundingClientRect().width >= 44 && b.getBoundingClientRect().height >= 44)"
+        ))
         for route in routes:
             with self.subTest(route=route):
                 self.select(page, route)

@@ -6,7 +6,7 @@ Production: https://hayazi-code.github.io/persian-metro/
 Backlog: https://github.com/hayazi-code/persian-metro/issues
 
 ## Current functionality and uncertainty
-- Line-first menu (خطوط مترو), 24 menu entries, station list and reverse order; no separate station search, guide, route planner or print/export UI. Optional cartographic legend is hidden by default. Keep map station labels and unambiguous dots clickable.
+- Line-first menu (خطوط مترو), 24 individual roundels grouped into 11 route-color families without redundant text, station list and reverse order; no separate station search, guide, route planner or print/export UI. Optional cartographic legend is hidden by default. Keep map station labels and unambiguous dots clickable.
 - Route focus: selected service is full opacity; remaining original tracks stay visible at 34%, unrelated markers/labels at 58%. All 24 menu services now use explicit individual path memberships; no color-family fallback remains. The 4/5/6 shared green branches were visually reviewed on desktop. Usual map-era service is represented; temporary reroutes and peak-only variants are not inferred.
 - Station catalog and dot crosswalk: 750 entries across 24 route sequences, 495 distinct GTFS IDs reportedly have crosswalk entries. Many associations remain heuristic and need an evidence-based audit. Ring the true SVG glyph only; preserve selected GTFS ID for arrivals.
 - Live board: north/south direction control, at most four upcoming trains in a selected direction, and an unknown-direction option when relevant. Production feed coverage, freshness, CORS behavior and Worker deployment remain unverified.

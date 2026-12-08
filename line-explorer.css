@@ -5,8 +5,14 @@
 #map.line-focus .line-transfer-relevant{opacity:.60!important}
 #map.line-focus .line-transfer-muted{opacity:.20!important}
 body[data-motion=on] #map :is(.line-background-dimmed,.line-lit,.line-context-dimmed,.line-transfer-relevant,.line-transfer-muted){transition:opacity .18s ease}
-#lines .route-key[data-line]{cursor:pointer;min-height:52px;background:var(--panel,#fff);color:var(--ink,#183832);border:1px solid var(--line);justify-content:center}
-#lines .route-key[data-line][aria-pressed=true]{outline:2px solid var(--accent,#a67b37);outline-offset:-2px;background:var(--soft,#f4eddf)}
+#lines .route-grid-grouped{display:flex;flex-direction:column;gap:0;direction:rtl}
+#lines .route-family{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:5px 0}
+#lines .route-family + .route-family{border-block-start:1px solid var(--edge,var(--line,#d9c9a9))}
+#lines .route-key[data-line]{display:grid;place-items:center;flex:0 0 48px;width:48px;min-width:44px;min-height:48px;height:48px;padding:3px;border:0;border-radius:50%;background:transparent;box-shadow:none;cursor:pointer}
+#lines .route-key[data-line] .route-mark{width:40px;height:40px;display:block}
+#lines .route-key[data-line]:hover{background:var(--soft,#f4eddf)}
+#lines .route-key[data-line]:focus-visible,#lines .route-key[data-line][aria-pressed=true]{outline:2px solid var(--accent,#a67b37);outline-offset:-1px;background:var(--soft,#f4eddf)}
+@media(max-width:700px){#lines .route-family{gap:10px;padding:5px 0}#lines .route-key[data-line]{width:52px;height:52px;flex-basis:52px}#lines .route-key[data-line] .route-mark{width:44px;height:44px}}
 #line-explorer-details[hidden],#line-explorer-chip[hidden]{display:none!important}
 #line-explorer-details{margin-top:16px;padding:12px;border:1px solid var(--edge,#d9c9a9);border-radius:12px;background:var(--panel,#fff)}
 .line-explorer-title,.line-explorer-order{display:flex;align-items:center;gap:8px;justify-content:space-between}

@@ -88,7 +88,7 @@ window.MetroLineExplorer=function(ctx){
  'L':'خیابان هشتم|خیابان ششم|خیابان ۱۴ ـ میدان یونیون|خیابان سوم|خیابان اول|خیابان بدفورد|خیابان لوریمر|خیابان گراهام|خیابان گرند|خیابان مونتروز|خیابان مورگان|خیابان جفرسون|خیابان دکلب|خیابان‌های میرتل و وایکاف|خیابان هالزی|خیابان ویلسون|خیابان بوشویک ـ خیابان ابردین|تقاطع برادوی|خیابان آتلانتیک|خیابان ساتر|خیابان لیوونیا|خیابان نیو لاتس|خیابان ۱۰۵ شرقی|کنارسی ـ پارک‌وی راکاوی'
  };
  const panel=document.getElementById('lines'),grid=panel.querySelector('.route-grid');
- const keys=Object.keys(routeMarks),oldCards=[...grid.querySelectorAll('.route-key')];
+ const keys=Object.keys(routeMarks);
  const pathClasses=[...new Set(groups.flatMap(g=>g.classes.split(' ')))];
  const tracks=[...map.querySelectorAll(pathClasses.map(c=>'path.'+c+',polyline.'+c+',line.'+c).join(','))].filter(n=>!n.closest('.metro-legend-part')&&!/^line(?:58|59|60|61|62|64)\d/.test(n.id));
  const details=document.createElement('section');details.id='line-explorer-details';details.hidden=true;grid.after(details);
@@ -165,8 +165,21 @@ window.MetroLineExplorer=function(ctx){
  for(const entry of entries){const li=document.createElement('li');if(entry.id){const b=makeButton(entry.name,()=>{selectedEntry=entry.id;for(const other of list.querySelectorAll('button[data-station-id]'))other.setAttribute('aria-current',String(other.dataset.stationId===selectedEntry));ctx.openEntry(entry,id)});b.dataset.stationId=entry.id;b.setAttribute('aria-current',String(selectedEntry===entry.id));li.append(b)}else li.textContent=entry.name;list.append(li)}details.append(list);
  }
  function activate(id,fromMenu=false){dismissPicker();if(!groupFor(id))return;if(active===id){clear();return}clear();active=id;reverse=false;grid.hidden=true;const precise=isExact(id),set=new Set(exact[id]||[]);map.classList.add('line-focus');for(const n of tracks){const synthetic=n.classList.contains('focus-only-segment');const on=precise&&set.has(n.id);n.classList.toggle('line-background-dimmed',!on&&!synthetic);n.classList.toggle('line-lit',on)}emphasizeContext(id,tracks.filter(n=>n.classList.contains('line-lit')));for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed',String(b.dataset.line===id));chip.hidden=false;chip.replaceChildren();const routeSeg=document.createElement('span');routeSeg.className='line-chip-route';routeSeg.innerHTML=badge(id);const msg=document.createElement('span');msg.textContent=label(id);if(!precise){routeSeg.title='مسیر اختصاصی این خط در دسترس نیست.';routeSeg.setAttribute('aria-label',label(id)+' · مسیر در دسترس نیست')}routeSeg.append(msg);const stationsBtn=makeButton('ایستگاه‌ها',showLines);stationsBtn.className='chip-stations';const dismiss=makeButton('×',clear);dismiss.className='chip-close';dismiss.setAttribute('aria-label','بازگشت به همهٔ خطوط');chip.append(routeSeg,stationsBtn,dismiss);render();if(!fromMenu&&matchMedia('(max-width:700px)').matches)ctx.hideSidebar()}
- // Replace existing decorative route keys in place, preserving the official Persian glyphs.
- oldCards.forEach((card,i)=>{const id=keys[i];if(!id||!groupFor(id))return;const button=document.createElement('button');button.type='button';button.className=card.className;button.innerHTML=card.innerHTML;button.dataset.line=id;button.setAttribute('aria-pressed','false');button.title='نمای '+label(id);button.onclick=()=>activate(id,true);card.replaceWith(button)});
+ // Group the route roundels by their existing color family; each remains an independent control.
+ const familyRows=document.createDocumentFragment();
+ for(const group of groups){
+  const ids=keys.filter(id=>groupFor(id)===group);
+  if(!ids.length)continue;
+  const row=document.createElement('div');row.className='route-family';
+  for(const id of ids){
+   const button=document.createElement('button');button.type='button';button.className='route-key';button.innerHTML=badge(id);button.dataset.line=id;
+   button.setAttribute('aria-label',label(id));button.setAttribute('aria-pressed','false');button.title='نمای '+label(id);
+   const mark=button.querySelector('svg');if(mark){mark.setAttribute('aria-hidden','true');mark.setAttribute('focusable','false')}
+   button.onclick=()=>activate(id,true);row.append(button);
+  }
+  familyRows.append(row);
+ }
+ grid.replaceChildren(familyRows);grid.classList.add('route-grid-grouped');
  // Direct map tapping uses a screen-space hit radius without adding visible
  // strokes or overlays. Index source geometry once in stable map coordinates.
  const trackSet=new Set(tracks);
