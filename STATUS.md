@@ -22,4 +22,4 @@ Backlog: https://github.com/hayazi-code/persian-metro/issues
 1. #1 browser regression tests / CI; #2 route geometry audit and generalized fixes.
 2. #3 station crosswalk audit; #4 live data verification.
 3. #5 preview/release verification; #6 language and incremental maintainability.
-Track execution and evidence in issues/PRs. Keep this status summary concise. Historical notes: docs/archive/handoff-2026-12-07.md.
+Track execution and evidence in issues/PRs. Route focus repair under review for all 24 menu services: exact source paths and shared-section overlays replace color-family fallback; browser and visual geometry verification pending (issue #2). Keep this status summary concise. Historical notes: docs/archive/handoff-2026-12-07.md.
