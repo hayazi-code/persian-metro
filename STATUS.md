@@ -14,7 +14,7 @@ Backlog: https://github.com/hayazi-code/persian-metro/issues
 - Five themes, three label densities, no decorative masthead illustrations or floating zoom hints. Opt-in client-side location is schematic nearest-station anchoring using limited Brooklyn pilot coordinates; not calibrated citywide GPS.
 - Source checks reported for recent patches, but end-to-end browser/device tests and production verification are not established. Do not equate syntax checks with visual correctness.
 
-- Phone interface polish (issue #14): replaced native density dropdown with explicitly explained RTL radio choices, hid redundant map status footer, extended phone map to bottom safe area with inset-aware controls, and adjusted optical masthead alignment. Source checks and JS parsing passed; WebKit regression added but not executed; physical device and deployment unverified.
+- Phone interface polish (issue #14): replaced native density dropdown with explicitly explained RTL radio choices, removed redundant map status footer and all view-label references, extended phone map to bottom safe area with inset-aware controls, and increased portrait masthead clearance and raised the Nastaliq title by 7 CSS px for optical alignment. Source checks and JS parsing passed; WebKit regression added but not executed; physical device and deployment unverified.
 
 ## Next actions
 1. #1 browser regression tests / CI; #2 route geometry audit and generalized fixes.
