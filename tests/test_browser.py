@@ -137,7 +137,13 @@ class MapBrowserTests(unittest.TestCase):
         expect(page.locator("#map")).to_have_class(re.compile(r"\bline-focus\b"))
         expect(page.locator("#line-explorer-details")).to_be_visible()
         self.assertGreater(page.locator(".line-explorer-stops button[data-station-id]").count(), 0)
-        expect(page.locator("#line-explorer-chip")).to_be_visible()
+        # Phone route browsing uses a full-width panel, so map overlays stay
+        # hidden until the user returns to the map.
+        chip = page.locator("#line-explorer-chip")
+        if page.viewport_size["width"] <= 700:
+            expect(chip).to_be_hidden()
+        else:
+            expect(chip).to_be_visible()
         self.assertGreater(page.locator("#map .line-lit").count(), 0)
         self.assertGreater(page.locator("#map .line-background-dimmed").count(), 0)
 
