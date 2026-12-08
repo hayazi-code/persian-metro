@@ -13,6 +13,7 @@
 ## Definition of done
 - Inspect affected source, test feasible behavior, report commit/PR SHA, test results, deployment status and unresolved limitations separately.
 - Add regression tests for recurring bugs; don't claim browser or deployment verification without performing it.
+- After local tests pass and remote CI has been initiated, conclude the task and report remote checks as pending. Do not repeatedly poll GitHub Actions or use sleep commands while waiting; review remote results in the next relevant development session or before a later deployment.
 - Use GitHub Issues as the execution backlog. Update STATUS.md in place for material changes; put detailed evidence in issue/PR and chronological history in Git. Do not treat archived handoffs as active instructions.
 - Substantial changes need review before production merge; docs-only or explicitly authorized low-risk changes may be merged if safe.
 
