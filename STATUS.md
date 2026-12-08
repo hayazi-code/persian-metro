@@ -16,6 +16,8 @@ Backlog: https://github.com/hayazi-code/persian-metro/issues
 
 - Phone interface polish (issue #14): removed the manual density setting in favor of automatic zoom-dependent label detail, removed redundant map status footer and all view-label references, extended phone map to bottom safe area with inset-aware controls, and increased portrait masthead clearance and raised the Nastaliq title by 7 CSS px for optical alignment. Source checks and JS parsing passed; WebKit regression added but not executed; physical device and deployment unverified.
 
+- Full-screen phone canvas: replaced the pale fallback background with theme-matched root/body/viewport and browser chrome colors; added an opaque top safe-area surface, a contrasting exit control, installed-app CSS fullscreen, and viewport resize handling. Source commit 72982f58ae59a0b39786658f9456979e91c05ec1; inline JS parse passed. WebKit regression expanded at af3e859b27b854e3faf9fd0dd33736c0ce620978; browser/physical iOS and deployment verification pending.
+
 ## Next actions
 1. #1 browser regression tests / CI; #2 route geometry audit and generalized fixes.
 2. #3 station crosswalk audit; #4 live data verification.
