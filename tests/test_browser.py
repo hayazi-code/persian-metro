@@ -465,6 +465,65 @@ class MapBrowserTests(unittest.TestCase):
         page.locator(".lb-close").click()
         expect(page.locator("#live-board")).to_be_hidden()
 
+    def test_arrival_board_adjacent_station_navigation(self):
+        page = self.open_map()
+        self.open_franklin(page)
+        previous = page.locator("#lb-prev")
+        following = page.locator("#lb-next")
+        stops = page.locator(".line-explorer-stops")
+        next_name = stops.locator('button[data-station-id="241"]').inner_text()
+        expect(page.locator("#lb-route")).to_have_value("2")
+        page.locator(".lb-direction-tabs").get_by_role("button", name="جنوب‌رو").click()
+        following.click()
+        expect(page.locator("#lb-name")).to_have_text(next_name)
+        expect(stops.locator('button[data-station-id="241"]')).to_have_attribute("aria-current", "true")
+        expect(page.locator(".lb-note")).to_contain_text("پیش‌بینی حرکت قطاری")
+        expect(page.locator(".lb-row")).to_have_count(0)
+        expect(page.locator(".lb-direction-tabs").get_by_role("button", name="جنوب‌رو")).to_have_attribute("aria-pressed", "true")
+        previous.click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        expect(stops.locator('button[data-station-id="239"]')).to_have_attribute("aria-current", "true")
+        # A horizontal wheel burst pages once; vertical wheel never pages.
+        title = page.locator("#lb-name")
+        title.evaluate("""n => {
+            for(const [deltaX,deltaY] of [[-65,2],[-90,0],[0,120]])
+                n.dispatchEvent(new WheelEvent('wheel',{deltaX,deltaY,bubbles:true,cancelable:true}));
+        }""")
+        expect(title).to_have_text(next_name)
+        previous.focus()
+        page.keyboard.press("ArrowRight")
+        expect(page.locator(".lb-row")).to_have_count(4)
+
+    def test_iphone_station_board_swipe_staten_island(self):
+        page = self.open_map(device="iPhone 13", engine="webkit")
+        self.select(page, "SI")
+        stops = page.locator(".line-explorer-stops")
+        first = stops.locator('button[data-station-id="S31"]')
+        first_name = first.inner_text()
+        next_name = stops.locator('button[data-station-id="S30"]').inner_text()
+        first.click()
+        expect(page.locator("#lb-name")).to_have_text(first_name)
+        expect(page.locator("#lb-prev")).to_be_disabled()
+        title = page.locator("#lb-name")
+        def swipe(dx, dy):
+            title.evaluate("""(n, [dx, dy]) => {
+                const b = n.getBoundingClientRect(), x = b.left + b.width/2, y = b.top + b.height/2;
+                const init = {pointerId: 7, pointerType: 'touch', isPrimary: true,
+                              button: 0, bubbles: true, cancelable: true};
+                n.dispatchEvent(new PointerEvent('pointerdown', {...init,clientX:x,clientY:y}));
+                n.dispatchEvent(new PointerEvent('pointermove', {...init,clientX:x+dx,clientY:y+dy}));
+                n.dispatchEvent(new PointerEvent('pointerup', {...init,clientX:x+dx,clientY:y+dy}));
+            }""", [dx, dy])
+        swipe(3, 80)
+        expect(title).to_have_text(first_name)
+        swipe(90, 4)
+        expect(title).to_have_text(next_name)
+        swipe(-90, 4)
+        expect(title).to_have_text(first_name)
+        swipe(-90, 4)
+        expect(title).to_have_text(first_name)
+        expect(page.locator("#lb-prev")).to_be_disabled()
+
     def test_empty_feed_is_not_an_outage(self):
         page = self.open_map(feed_mode="empty")
         self.open_franklin(page)

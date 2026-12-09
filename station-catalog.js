@@ -24,5 +24,15 @@ window.MetroStationCatalog=function(map,by){
  const normalize=s=>(s||'').replace(/کالج/g,'دانشگاه');
  function list(route){return (sequences[route]||'').split(' ').filter(Boolean).map(id=>{const item=labels.get(id),anchor=window.MetroStationDotCrosswalk?.[id],node=item?.node||(anchor?.label?map.getElementById(anchor.label):null);return {id,name:normalize(item?.name||anchor?.name||node?.getAttribute('aria-label')||fallback[id]||''),node,ids:item?.ids||[id]}}).filter(e=>e.name)}
  function idsFor(node){return direct.get(node)||(node?.dataset.stop?[node.dataset.stop]:[])}
- return {list,idsFor,labels,partial:new Set(Object.keys(sequences))};
+ // Do not jump over unnamed stations or between disconnected services.
+ function navigation(route,ids){
+  const order=(sequences[route]||'').split(' ').filter(Boolean);
+  const matches=order.map((id,i)=>ids.includes(id)?i:-1).filter(i=>i>=0);
+  if(matches.length!==1)return null;
+  const i=matches[0],entries=new Map(list(route).map(e=>[e.id,e]));
+  const breaks=route==='S'?new Set(['902|S01','D26|H04']):route==='A'?new Set(['H11|H12']):new Set();
+  const adjacent=j=>j>=0&&j<order.length&&!breaks.has(order[Math.min(i,j)]+'|'+order[Math.max(i,j)])?entries.get(order[j])||null:null;
+  return {id:order[i],previous:adjacent(i-1),next:adjacent(i+1)};
+ }
+ return {list,idsFor,labels,navigation,partial:new Set(Object.keys(sequences))};
 };
