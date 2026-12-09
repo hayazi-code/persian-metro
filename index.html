@@ -612,6 +612,11 @@ function layoutMapLabels(){
 function placeMapLabels(band,anchor,route){
  const placements=new Map();
  const reveal=labelBandStep**(band+.5);
+ // On small full-city views, fit compact hub lettering while still
+ // reserving every roundel and route annotation at its full footprint.
+ const compactOverview=reveal<.26;
+ const hubHeight=compactOverview?6:7.5;
+ const minHubHeight=compactOverview?4.5:5.5;
  // Choose clearance at the smallest CSS scale that can use this band.
  const scale=labelBandStep**band/labelBandHysteresis;
  const overlaps=(a,b,p)=>a.x<b.r+p&&a.r>b.x-p&&a.y<b.b+p&&a.b>b.y-p;
@@ -628,7 +633,7 @@ function placeMapLabels(band,anchor,route){
 
  for(const {box,dot} of labelScene.obstacles){
   if(dot&&Math.max(box.r-box.x,box.b-box.y)*reveal<1.5)continue;
-  reserve(box,(dot ? .2 : .45)/scale);
+  reserve(box,(dot ? .2 : compactOverview ? .2 : .45)/scale);
  }
  // Airport symbols carry meaning even at overview scale.
  for(const o of labelScene.airportBoxes.values())reserve(o,.75/scale);
@@ -645,7 +650,7 @@ function placeMapLabels(band,anchor,route){
   if(!eligible)continue;
   const naturalHeight=Math.max(1,(box.b-box.y)/lineCount)*edit[2]*scale;
   // Only major hubs are enlarged substantially at overview scale.
-  const target=selectedLabel?8.5:core?7.5:kind==='major'?7:kind==='station'?7:airport?7:0;
+  const target=selectedLabel?8.5:core?hubHeight:kind==='major'?7:kind==='station'?7:airport?7:0;
   const cap=core?6.5:kind==='major'?3.2:kind==='station'?1.6:airport?3:1;
   const zoomScale=target?Math.max(1,Math.min(cap,target/naturalHeight)):1;
   if(isStation&&!selectedLabel&&naturalHeight*zoomScale<4.4)continue;
@@ -660,21 +665,22 @@ function placeMapLabels(band,anchor,route){
  candidates.sort((a,b)=>b.priority-a.priority);
  for(const {item,b,s,transferDx,iconClearance,isStation} of candidates){
   const {kind,dot,edit}=item;
-  const pad=(reveal<.44 ? .45 : reveal<.72 ? 1.1 : 1)/scale;
+  const pad=(compactOverview ? .25 : reveal<.44 ? .45 : reveal<.72 ? 1.1 : 1)/scale;
   // Keep boroughs, waterways and fitted park/cemetery labels at their
   // checked anchors. Other labels can resolve a conflict within a small radius.
   const fixed=kind==='borough'||kind==='water'||item.el.hasAttribute('data-park-shape');
   const overviewHub=reveal<.44&&(item.core||kind==='major');
-  const stepSize=overviewHub?Math.min(12,4/scale):isStation?Math.min(6,2.5/scale):Math.min(8,3/scale);
+  const maxOffset=overviewHub?(compactOverview?32:24):isStation?11:15;
+  const stepSize=overviewHub?Math.min(maxOffset/2,4/scale):isStation?Math.min(6,2.5/scale):Math.min(8,3/scale);
   const choices=[[0,0]];
   if(!fixed&&(reveal>=.44||overviewHub||item.airport)){
-   const d=stepSize, outer=Math.min(overviewHub?24:isStation?11:15,2*d);
+   const d=stepSize, outer=Math.min(maxOffset,2*d);
    choices.push([0,-d],[0,d],[-d,0],[d,0],[-d,-d],[d,-d],[-d,d],[d,d],
     [0,-outer],[0,outer],[-outer,0],[outer,0]);
   }
   // At overview, a slightly smaller hub name is preferable to dropping it.
   // Fit around the original station side and keep a minimum text height.
-  const minScale=overviewHub?Math.min(s,Math.max(1,5.5*item.lineCount/((item.box.b-item.box.y)*scale))):s;
+  const minScale=overviewHub?Math.min(s,Math.max(1,minHubHeight*item.lineCount/((item.box.b-item.box.y)*scale))):s;
   const scales=minScale<s?[s,minScale]:[s];
   for(const size of scales){
    const footprint=moveBox(b,0,0,size/s);

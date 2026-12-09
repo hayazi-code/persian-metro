@@ -376,6 +376,8 @@ class MapBrowserTests(unittest.TestCase):
 
     def mobile_smoke(self, device):
         page = self.open_map(device=device, engine="webkit")
+        overview_stations = page.locator("#map g:is([data-kind='major'], [data-kind='station']):visible")
+        expect(overview_stations.nth(2)).to_be_visible()
         self.select(page, "F")
         self.clear(page)
         self.open_franklin(page)
