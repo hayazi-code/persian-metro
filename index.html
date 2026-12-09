@@ -153,7 +153,7 @@ header{min-height:108px;padding-block:12px}
 #selected-station-ring[data-anchor=label]{display:none!important}#selected-station-ring[data-confidence=provisional]{border-style:dashed}
 #selected-station-ring[hidden]{display:none!important}
 #live-board .lb-direction-tabs button[aria-pressed=true]{background:var(--panel,#fff);border-color:var(--edge,#cad9d1);box-shadow:0 1px 4px #173d3718;color:var(--ink,#183832)}
-</style><link rel="stylesheet" href="./creative.css?v=6"><script src="./creative.js?v=9" defer></script><link rel="stylesheet" href="./line-explorer.css?v=13"><script src="./line-explorer.js?v=21" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=2" defer></script><script src="./station-catalog.js?v=4" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
+</style><link rel="stylesheet" href="./creative.css?v=6"><script src="./creative.js?v=9" defer></script><link rel="stylesheet" href="./line-explorer.css?v=13"><script src="./line-explorer.js?v=21" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=3" defer></script><script src="./station-catalog.js?v=5" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
 /* Mobile line explorer: isolate the entire map from the dedicated drawer. */
 #mobile-map-info{display:none}
 @media(max-width:700px){
@@ -610,7 +610,7 @@ map.addEventListener('gesturestart',e=>{e.preventDefault();if(pointers.size)retu
 map.addEventListener('gesturechange',e=>{e.preventDefault();if(nativeGesture&&!pointers.size){const g=nativeGesture;customView(scaledView(g.v,g.anchor,e.scale,g.cx,g.cy))}},{passive:false});
 map.addEventListener('gestureend',e=>{e.preventDefault();nativeGesture=null},{passive:false});
 localizeCityHallLabels();
-let lineExplorer=null,stationDotClick=null;map.addEventListener('click',e=>{if(suppress&&e.detail!==0){suppress=false;return}var g=e.target.closest('[data-stop]');if(g){select(g.dataset.stop,false);return}if(stationDotClick?.(e))return;lineExplorer?.handleTap(e)});map.addEventListener('keydown',e=>{var g=e.target.closest('[data-stop]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(g.dataset.stop,false)}});map.addEventListener('wheel',e=>{e.preventDefault();if(nativeGesture||pointers.size)return;var a=point(e.clientX,e.clientY);var delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?map.clientHeight:1);zoom(Math.exp(Math.max(-1,Math.min(1,delta*(e.ctrlKey ? .008 : .0017)))),a[0],a[1],true)},{passive:false});map.addEventListener('dblclick',e=>{if(e.target.closest('[data-stop]'))return;var a=point(e.clientX,e.clientY);zoom(.65,a[0],a[1])});document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.target.isContentEditable)return;var k=e.key;if(k==='Escape'&&fallbackFull){e.preventDefault();fallbackFull=false;syncFull();return}if(k==='Escape'&&mobile.matches&&sidebarIsOpen()){sidebar(false);$('toggle').focus();return}if(e.target.closest('button,a,[role=tab]'))return;if(k.toLowerCase()==='f'){e.preventDefault();toggleFull();return}if(k==='0'||k==='۰'){e.preventDefault();home();return}if(k==='+'||k==='='){e.preventDefault();zoom(.8);return}if(k==='-'||k==='−'){e.preventDefault();zoom(1.25);return}var d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];if(d){e.preventDefault();setView([view[0]+d[0]*view[2]*.12,view[1]+d[1]*view[3]*.12,view[2],view[3]]);setActiveRegion(null)}});document.body.classList.add('js');syncSidebar();home();select(selected,false);$('map-toast').hidden=true;map.querySelectorAll('.hit[data-stop]').forEach(g=>{g.setAttribute('role','button');g.setAttribute('tabindex','0');if(by[g.dataset.stop])g.setAttribute('aria-label',by[g.dataset.stop].name);g.setAttribute('aria-pressed',String(g.dataset.stop===selected))});
+let lineExplorer=null,stationDotClick=null;map.addEventListener('click',e=>{if(suppress&&e.detail!==0){suppress=false;return}var g=e.target.closest('[data-stop]');if(g){openMapStation(g);return}if(stationDotClick?.(e))return;lineExplorer?.handleTap(e)});map.addEventListener('keydown',e=>{var g=e.target.closest('[data-stop]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openMapStation(g)}});map.addEventListener('wheel',e=>{e.preventDefault();if(nativeGesture||pointers.size)return;var a=point(e.clientX,e.clientY);var delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?map.clientHeight:1);zoom(Math.exp(Math.max(-1,Math.min(1,delta*(e.ctrlKey ? .008 : .0017)))),a[0],a[1],true)},{passive:false});map.addEventListener('dblclick',e=>{if(e.target.closest('[data-stop]'))return;var a=point(e.clientX,e.clientY);zoom(.65,a[0],a[1])});document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.target.isContentEditable)return;var k=e.key;if(k==='Escape'&&fallbackFull){e.preventDefault();fallbackFull=false;syncFull();return}if(k==='Escape'&&mobile.matches&&sidebarIsOpen()){sidebar(false);$('toggle').focus();return}if(e.target.closest('button,a,[role=tab]'))return;if(k.toLowerCase()==='f'){e.preventDefault();toggleFull();return}if(k==='0'||k==='۰'){e.preventDefault();home();return}if(k==='+'||k==='='){e.preventDefault();zoom(.8);return}if(k==='-'||k==='−'){e.preventDefault();zoom(1.25);return}var d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];if(d){e.preventDefault();setView([view[0]+d[0]*view[2]*.12,view[1]+d[1]*view[3]*.12,view[2],view[3]]);setActiveRegion(null)}});document.body.classList.add('js');syncSidebar();home();select(selected,false);$('map-toast').hidden=true;map.querySelectorAll('.hit[data-stop]').forEach(g=>{g.setAttribute('role','button');g.setAttribute('tabindex','0');if(by[g.dataset.stop])g.setAttribute('aria-label',by[g.dataset.stop].name);g.setAttribute('aria-pressed',String(g.dataset.stop===selected))});
 
 /* Live board: decode only the documented GTFS-Realtime fields needed here. */
 const liveFeeds=['','-ace','-bdfm','-g','-jz','-l','-nqrw','-si'];
@@ -678,16 +678,15 @@ function resolveStationAnchor(id,node,name,route,clickedDot){
   const b=node&&(labelScene.items.find(i=>i.el===node)?.box||mapBox(node,inverse));
   const x=known?.x??(b?(b.x+b.r)/2:NaN),y=known?.y??(b?(b.y+b.b)/2:NaN);
   const anchor=(dot,confidence)=>{if(!dot)return null;const q=mapBox(dot,inverse),w=q.r-q.x,h=q.b-q.y;if(!(w>=3&&h>=3&&w<=20&&h<=20))return null;return {x:(q.x+q.r)/2,y:(q.y+q.b)/2,id,node,kind:'stop',dotId:dot.id,confidence}};
-  if(clickedDot){const point=anchor(clickedDot,'reviewed');if(point)return point}
-  // Explicit source associations reviewed against the original map and route geometry.
-  const explicit=node?.id==='fa-g19704'?(route==='5'?'circle10846':'circle10844'):node?.id==='fa-g17166'?(route==='F'?'circle9758':'circle9756'):node?.id==='fa-g18020'?'circle9858':node?.id==='fa-g18182'?'circle11480':null;
-  if(explicit){const point=anchor(map.getElementById(explicit),'reviewed');if(point)return point}
-  const sourceIds=entry?.dots||Object.values(cross).filter(e=>e.label===node?.id).flatMap(e=>e.dots);
+  const effectiveRoute=route||lineExplorer?.activeRoute?.();
+  const confirmed=entry?.anchors;
+  const dot=clickedDot||map.getElementById(confirmed?.[effectiveRoute]||confirmed?.default||'');
+  const verified=anchor(dot,'matched');
+  if(verified)return verified;
+  const sourceIds=entry?.dots||[];
   const candidates=[...new Set(sourceIds)].map(k=>anchor(map.getElementById(k),'provisional')).filter(Boolean);
-  if(entry?.manual&&candidates.length){const effectiveRoute=route||lineExplorer?.activeRoute?.();const distance=lineExplorer?.distanceToRoute;const p=candidates.slice().sort((a,b)=>effectiveRoute&&distance?distance(effectiveRoute,a.x,a.y)-distance(effectiveRoute,b.x,b.y):0)[0];p.confidence='matched';return p}
   // Static ID associations are stable; rank only these source-derived candidates,
   // not arbitrary map symbols. A route match matters most at multi-line stations.
-  const effectiveRoute=route||lineExplorer?.activeRoute?.();
   const distance=lineExplorer?.distanceToRoute;
   const ranked=candidates.map((p,i)=>{
    const dx=b?Math.max(b.x-p.x,0,p.x-b.r):0,dy=b?Math.max(b.y-p.y,0,p.y-b.b):0;
@@ -696,13 +695,8 @@ function resolveStationAnchor(id,node,name,route,clickedDot){
    const score=known?center:Math.hypot(dx,dy)+.12*center+Math.min(dx,dy)*.5+(Number.isFinite(td)?Math.min(td,25)*1.8:0)+i*.6;
    return {...p,score,center,td}
   }).sort((a,b)=>a.score-b.score);
-  const first=ranked[0],other=first&&ranked.find(p=>Math.hypot(p.x-first.x,p.y-first.y)>12);
-  if(first&&first.center<=(known?35:145)){
-   const strong=(known&&first.center<=8)||(entry?.reviewed&&first.dotId===sourceIds[0])||(entry?.preferred&&first.dotId===sourceIds[0]&&(!Number.isFinite(first.td)||first.td<=8)&&(!other||other.score-first.score>=2));
-   first.confidence=strong?'matched':'provisional';return first;
-  }
-  // Existing pilot anchors are retained if the source dot is unavailable.
-  if(known)return {x,y,id,node,kind:'stop',confidence:'provisional'};
+  const first=ranked[0];
+  if(first&&first.center<=(known?35:145))return first;
   return Number.isFinite(x)&&Number.isFinite(y)?{x,y,id,node,kind:'label'}:null;
  }catch(e){return null}
 }
@@ -735,33 +729,42 @@ function revealMenuStation(){
   setView([view[0]+a.x-tx,view[1]+a.y-ty,view[2],view[3]]);
  }))
 }
-const originalSelect=select;select=function(id,focus){originalSelect(id,focus);if(by[id]){markStation(id,null,by[id].name);openLive(by[id].name,[id])}};
+const originalSelect=select;
+select=function(id,focus,route){
+ originalSelect(id,focus);
+ if(by[id]){markStation(id,null,by[id].name,route);openLive(by[id].name,[id])}
+};
 function openMapStation(g,clickedDot,chosenId){
- const ids=catalog?.idsFor(g)||[],id=chosenId||ids[0]||g.dataset.stop||null;
- const name=(window.MetroStationDotCrosswalk?.[id]?.name||g.getAttribute('aria-label')||'ایستگاه').replace(/کالج/g,'دانشگاه');
- markStation(id,g,name,lineExplorer?.activeRoute?.(),clickedDot);
- openLive(name,chosenId?[chosenId]:ids.length?ids:id?[id]:[]);
+ const ids=catalog?.idsFor(g)||[],route=lineExplorer?.activeRoute?.();
+ const routeIds=route?catalog?.list(route).map(entry=>entry.id)||[]:[];
+ const id=chosenId||ids.find(id=>routeIds.includes(id))||g.dataset.stop||ids[0]||null;
+ const name=((chosenId&&catalog?.labels.get(chosenId)?.name)||g.getAttribute('aria-label')||'ایستگاه').replace(/کالج/g,'دانشگاه');
+ if(by[id])originalSelect(id,false);
+ markStation(id,g,name,route,clickedDot);
+ openLive(name,chosenId?[chosenId]:ids);
  // Keep the indicator visible if the board would cover the tapped station.
  requestAnimationFrame(()=>{if(!stationRing||stationRing.hidden)return;const q=stationRing.getBoundingClientRect(),p=board.getBoundingClientRect();if(q.right>p.left&&q.left<p.right&&q.bottom>p.top&&q.top<p.bottom)revealMenuStation()});
 }
-// Make source station dots directly clickable when their source association is unambiguous.
+// A candidate glyph becomes clickable once its GTFS parent has been confirmed.
 const dotOwners=new Map();
 for(const [id,e] of Object.entries(window.MetroStationDotCrosswalk||{})){
- if(!e.dots?.length||!e.label||(!e.preferred&&!e.reviewed&&!e.manual))continue;
- const g=map.getElementById(e.label),dot=map.getElementById(e.dots[0]);if(!g||!dot)continue;
- const list=dotOwners.get(dot.id)||[];list.push({id,g});dotOwners.set(dot.id,list);
+ const g=map.getElementById(e.label);
+ if(!g)continue;
+ for(const key of new Set(Object.values(e.anchors||{}))){
+  const owners=dotOwners.get(key)||[];
+  owners.push({id,g});dotOwners.set(key,owners);
+ }
 }
 stationDotClick=e=>{
- const dot=e.target.closest('[id]');if(!dot)return false;
- let owners=dotOwners.get(dot.id);if(!owners?.length)return false;
- const active=lineExplorer?.activeRoute?.();
- if(active){const ids=new Set((catalog?.list(active)||[]).map(p=>p.id));const filtered=owners.filter(o=>ids.has(o.id));if(filtered.length)owners=filtered}
- const groups=new Set(owners.map(o=>o.g));if(groups.size!==1)return false;
- openMapStation(owners[0].g,dot,owners[0].id);return true
+ const dot=e.target.closest('[id]');
+ const owners=dotOwners.get(dot?.id);
+ if(owners?.length!==1)return false;
+ const [{g,id}]=owners;
+ openMapStation(g,dot,id);return true
 };
 for(const g of map.querySelectorAll('g[data-kind="station"],g[data-kind="major"]')){if(g.dataset.stop)continue;g.setAttribute('role','button');g.setAttribute('tabindex','0');g.addEventListener('click',e=>{if(suppress&&e.detail!==0)return;openMapStation(g)});g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();openMapStation(g)}})}
 if(window.MetroMapExport)window.MetroMapExport({map,vp,relayout:scheduleLabelLayout,notice:toast,withView:(box,fn)=>{const previous=view.slice();try{setView(box);layoutMapLabels();return fn()}finally{setView(previous);layoutMapLabels()}}});
-if(window.MetroLineExplorer)lineExplorer=window.MetroLineExplorer({map,vp,routeMarks,routes,by,catalog,openEntry:(entry,route)=>{if(by[entry.id]){select(entry.id,true)}else{const anchor=markStation(entry.id,entry.node,entry.name,route);if(anchor){region(anchor.x-240,anchor.y-240,480,480,entry.name);if(anchor.kind!=='stop')toast('نقطهٔ دقیق این ایستگاه هنوز تأیید نشده است.')}else toast('موقعیت این ایستگاه روی نقشه هنوز ثبت نشده است.');openLive(entry.name,entry.ids||[entry.id])}if(mobile.matches)sidebar(false);revealMenuStation()},select:(id,f)=>select(id,f),center,showLines:()=>sidebar(true),hideSidebar:()=>sidebar(false),relayout:scheduleLabelLayout,notice:toast,fa});
+if(window.MetroLineExplorer)lineExplorer=window.MetroLineExplorer({map,vp,routeMarks,routes,by,catalog,openEntry:(entry,route)=>{if(by[entry.id]){select(entry.id,true,route)}else{const anchor=markStation(entry.id,entry.node,entry.name,route);if(anchor){region(anchor.x-240,anchor.y-240,480,480,entry.name);if(anchor.kind!=='stop')toast('نقطهٔ دقیق این ایستگاه هنوز تأیید نشده است.')}else toast('موقعیت این ایستگاه روی نقشه هنوز ثبت نشده است.');openLive(entry.name,[entry.id])}if(mobile.matches)sidebar(false);revealMenuStation()},select:(id,f)=>select(id,f),center,showLines:()=>sidebar(true),hideSidebar:()=>sidebar(false),relayout:scheduleLabelLayout,notice:toast,fa});
 if(window.MetroCreative)window.MetroCreative({map,vp,data,relayout:scheduleLabelLayout,centerOn:s=>region(s.x-220,s.y-220,440,440,'پیرامون ایستگاه نزدیک')});
 loadNeighborhoodFont();
 })();</script></body></html>

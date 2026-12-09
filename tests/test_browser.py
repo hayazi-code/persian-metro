@@ -38,7 +38,7 @@ def message(field, value):
     return varint((field << 3) | 2) + varint(len(value)) + value
 
 
-def fixture(with_trains=True):
+def fixture(with_trains=True, station="239", route="2"):
     """Minimal GTFS-RT FeedMessage with six trips per direction at Franklin Av."""
     now = int(time.time())
     result = message(1, message(1, "2.0") + number(3, now))
@@ -47,12 +47,12 @@ def fixture(with_trains=True):
     for direction in ("N", "S"):
         for i in range(6):
             trip_id = f"fixture-{direction}-{i}"
-            trip = message(1, trip_id) + message(5, "2")
+            trip = message(1, trip_id) + message(5, route)
             arrival = now + 120 + 60 * i + (30 if direction == "S" else 0)
             stop = (
                 message(2, number(2, arrival))
                 + message(3, number(2, arrival + 20))
-                + message(4, "239" + direction)
+                + message(4, station + direction)
             )
             dest = message(4, "247" + direction)
             update = message(1, trip) + message(2, stop) + message(2, dest)
@@ -80,7 +80,7 @@ class MapBrowserTests(unittest.TestCase):
         cls.addClassCleanup(cls.server.shutdown)
         cls.addClassCleanup(cls.pw.stop)
 
-    def open_map(self, device=None, engine="chromium", feed_mode="fixture"):
+    def open_map(self, device=None, engine="chromium", feed_mode="fixture", station="239", route_id="2"):
         browser = getattr(self.pw, engine).launch()
         self.addCleanup(browser.close)
         context = browser.new_context(
@@ -104,7 +104,7 @@ class MapBrowserTests(unittest.TestCase):
                     route.fulfill(status=503, headers={"access-control-allow-origin": "*"})
                 else:
                     suffix = parsed.path.lower()
-                    body = fixture(suffix.endswith("gtfs") and feed_mode != "empty")
+                    body = fixture(suffix.endswith("gtfs") and feed_mode != "empty", station, route_id)
                     route.fulfill(status=200, body=body, headers={
                         "content-type": "application/x-protobuf",
                         "access-control-allow-origin": "*",
@@ -267,6 +267,57 @@ class MapBrowserTests(unittest.TestCase):
         expect(page.locator("#lb-name")).to_have_text(name)
         expect(page.locator("#selected-station-ring")).to_be_visible()
         expect(page.locator("#selected-station-ring")).to_have_attribute("data-anchor", "stop")
+
+    def assert_ring_at(self, page, glyph):
+        ring = page.locator("#selected-station-ring")
+        expect(ring).to_be_visible()
+        expect(ring).to_have_attribute("data-confidence", "matched")
+        point = page.locator("#map #" + glyph).bounding_box()
+        indicator = ring.bounding_box()
+        for axis, extent in (("x", "width"), ("y", "height")):
+            self.assertAlmostEqual(
+                point[axis] + point[extent] / 2,
+                indicator[axis] + indicator[extent] / 2,
+                delta=1,
+            )
+
+    def test_atlantic_list_dot_and_label_use_the_correct_parent(self):
+        page = self.open_map(station="R31", route_id="D")
+        self.select(page, "D")
+        stops = page.locator(".line-explorer-stops button[data-station-id]")
+        expect(stops.filter(has_text="مرکز بارکلیز")).to_have_count(1)
+        expect(page.locator('.line-explorer-stops button[data-station-id="D24"]')).to_have_count(0)
+        page.locator('.line-explorer-stops button[data-station-id="R31"]').click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle9334")
+
+        page.locator(".lb-close").click()
+        page.locator("#map #circle9334").click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle9334")
+
+        # The adjacent Brighton glyph belongs to D24, even with D selected.
+        page.locator("#map #circle11224").dispatch_event("click")
+        expect(page.locator(".lb-note")).to_contain_text("پیش‌بینی حرکت قطاری")
+        expect(page.locator(".lb-row")).to_have_count(0)
+
+        # The common transfer label exposes the complex, including the D parent.
+        page.locator("#map #pilot-fa-5").dispatch_event("click")
+        expect(page.locator(".lb-row")).to_have_count(4)
+
+    def test_local_glyph_and_map_label_open_the_same_station(self):
+        page = self.open_map(station="A50", route_id="C")
+        self.select(page, "C")
+        page.locator('.line-explorer-stops button[data-station-id="A50"]').click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle10386")
+        page.locator(".lb-close").click()
+        page.locator("#map #circle10386").click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle10386")
+        page.locator("#map #fa-g22424").dispatch_event("click")
+        expect(page.locator(".lb-note")).to_contain_text("پیش‌بینی حرکت قطاری")
+        expect(page.locator("#lb-name")).to_have_text("خیابان رالف")
 
     def test_station_board_direction_and_four_train_limit(self):
         page = self.open_map()
