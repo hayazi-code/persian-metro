@@ -459,8 +459,8 @@ function buildLabelScene(){
    const b=mapBox(el,rootInverse);
    if(![b.x,b.y,b.r,b.b].every(Number.isFinite)||b.r<=b.x||b.b<=b.y)continue;
    if(el.id.startsWith('circle')&&(b.r-b.x>19||b.b-b.y>19))continue;
-   obstacles.push(b);
    if(airportSymbolIds.includes(el.id))airportBoxes.set(el.id,b);
+   else obstacles.push(b);
   }catch(_){}
  }
  return {items,obstacles,airportBoxes};
@@ -497,6 +497,9 @@ function layoutMapLabels(){
  // At overview, subpixel dots and small route glyphs are not meaningful obstacles.
  // At local scales they regain priority and are never hidden.
  for(const o of labelScene.obstacles)if(overlaps(o,extent)&&(scale>=.72||Math.max(o.r-o.x,o.b-o.y)*scale>=4.5))reserve(o,.35/scale);
+ // Airport symbols carry meaning even at overview scale. Keep their clearance
+ // independent of the small-dot cutoff, with a modest screen-pixel buffer.
+ for(const o of labelScene.airportBoxes.values())if(overlaps(o,extent))reserve(o,.75/scale);
  const candidates=[];
  for(const item of labelScene.items){
   const {kind,core,airport,box,edit,lineCount}=item;
