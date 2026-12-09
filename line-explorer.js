@@ -218,19 +218,27 @@ window.MetroLineExplorer=function(ctx){
   const close=makeButton('×',dismissPicker);close.setAttribute('aria-label','بستن انتخاب خط');head.append(heading,close);picker.append(head);
   if(uncertain){const note=document.createElement('p');note.textContent='مسیر اختصاصی بعضی از این خطوط هنوز مشخص نشده است.';picker.append(note)}
   const row=document.createElement('div');row.className='line-tap-options';
-  for(const id of ids){const b=makeButton('',()=>{dismissPicker();activate(id)});b.innerHTML=badge(id);b.setAttribute('aria-label',label(id));b.title=label(id);row.append(b)}
+  for(const id of ids){
+   const b=makeButton('',null);b.dataset.line=id;b.innerHTML=badge(id);
+   b.setAttribute('aria-label',label(id));b.title=label(id);
+   const mark=b.querySelector('svg');if(mark){mark.setAttribute('aria-hidden','true');mark.setAttribute('focusable','false')}
+   // A chooser selection is explicit: never reinterpret it as a map tap or toggle it off.
+   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const route=e.currentTarget.dataset.line;if(!ids.includes(route))return;dismissPicker();if(active!==route)activate(route)});
+   row.append(b)
+  }
   picker.append(row);picker.hidden=false;
   const rect=vp.getBoundingClientRect(),w=picker.offsetWidth,h=picker.offsetHeight;
   picker.style.left=Math.max(8,Math.min(rect.width-w-8,event.clientX-rect.left-w/2))+'px';
   let y=event.clientY-rect.top-h-14;if(y<8)y=event.clientY-rect.top+14;
   picker.style.top=Math.max(8,Math.min(rect.height-h-8,y))+'px';
-  picker.querySelector('.line-tap-options button')?.focus({preventScroll:true});
+  if(event.pointerType!=='touch'&&!matchMedia('(pointer:coarse)').matches)picker.querySelector('.line-tap-options button')?.focus({preventScroll:true});
  }
  function handleTap(e){
   dismissPicker();
-  if(e.detail===0||e.target.closest('[data-stop],g[data-kind="station"],g[data-kind="major"],[id^="circle"]'))return false;
-  const glyph=e.target.closest('g[id^="fa-path"][aria-label^="خط "]');
-  if(glyph){const id=keys.find(k=>label(k)===glyph.getAttribute('aria-label'));if(id&&groupFor(id)){activate(id);return true}}
+  if(e.detail===0||e.target.closest('[data-stop],g[data-kind="station"],g[data-kind="major"]'))return false;
+  const glyph=e.target.closest('g[id^="fa-path"][aria-label^="خط "],g[data-kind="route"][aria-label^="خط "]');
+  if(glyph){const id=keys.find(k=>label(k)===glyph.getAttribute('aria-label'));if(id&&groupFor(id)){if(active!==id)activate(id);return true}}
+  if(e.target.closest('[id^="circle"]'))return false;
   const screen=map.getScreenCTM();if(!screen)return false;
   const inv=screen.inverse(),x=inv.a*e.clientX+inv.c*e.clientY+inv.e,y=inv.b*e.clientX+inv.d*e.clientY+inv.f;
   const scale=Math.hypot(screen.a,screen.b);if(!(scale>0))return false;

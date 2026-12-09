@@ -145,7 +145,7 @@ class RouteFocusTests(unittest.TestCase):
                                      (pw.webkit, {"width": 390, "height": 844})):
                 browser = engine.launch()
                 try:
-                    page = browser.new_page(viewport=viewport, reduced_motion="reduce")
+                    page = browser.new_page(viewport=viewport, reduced_motion="reduce", has_touch=engine.name == "webkit")
                     page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin) else r.abort())
                     page.goto(origin)
                     page.locator('#lines button[data-line="6"]').wait_for(state="attached", timeout=60000)
@@ -162,6 +162,39 @@ class RouteFocusTests(unittest.TestCase):
                             self.assertEqual(page.locator("#map .focus-only-segment:not(.line-lit)").evaluate_all("(ns) => ns.filter(n => getComputedStyle(n).visibility !== 'hidden').length"), 0)
                     page.locator("#line-explorer-chip .chip-close").evaluate("(b) => b.click()")
                     self.assertEqual(page.locator("#map.line-focus, #map .line-lit, #map .line-background-dimmed").count(), 0)
+                    # Exercise the on-map disambiguation path, not just the sidebar.
+                    # Open the real chooser at a shared Q/N or R/W segment, then
+                    # use a genuine mouse/touch interaction at the roundel center.
+                    if viewport["width"] <= 700 and page.locator("#toggle").get_attribute("aria-expanded") == "true":
+                        page.locator("#toggle").click()
+                    picker = page.locator("#line-tap-picker")
+                    for path, sample, pair in (
+                        ("polyline2636", "focus-yellow-bridge", ("Q", "N")),
+                        ("line2772", "line2772", ("R", "W")),
+                    ):
+                        for route in pair:
+                            with self.subTest(chooser_route=route, engine=engine.name):
+                                page.locator("#map #" + path).evaluate("""(track, sample) => {
+                                    const segment = document.getElementById(sample);
+                                    const p = segment.getPointAtLength(segment.getTotalLength() / 2);
+                                    const screen = new DOMPoint(p.x, p.y).matrixTransform(segment.getScreenCTM());
+                                    track.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1,
+                                        clientX: screen.x, clientY: screen.y}));
+                                }""", sample)
+                                picker.wait_for(state="visible")
+                                button = picker.locator(f'button[data-line="{route}"]')
+                                button.wait_for(state="visible")
+                                badge = button.locator("svg").bounding_box()
+                                self.assertIsNotNone(badge)
+                                x, y = badge["x"] + badge["width"] / 2, badge["y"] + badge["height"] / 2
+                                if engine.name == "webkit":
+                                    page.touchscreen.tap(x, y)
+                                else:
+                                    page.mouse.click(x, y)
+                                picker.wait_for(state="hidden")
+                                self.assertEqual(page.locator(f'#lines button[data-line="{route}"]').get_attribute("aria-pressed"), "true")
+                                self.assertEqual(set(page.locator("#map .line-lit").evaluate_all("(ns) => ns.map(n => n.id)")), set(EXPECTED[route]))
+                                page.locator("#line-explorer-chip .chip-close").evaluate("(b) => b.click()")
                     page.close()
                 finally:
                     browser.close()
