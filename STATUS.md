@@ -1,6 +1,6 @@
 # Current project status
 
-Snapshot: 2026-12-08; repository HEAD is authoritative. Update this file by replacing stale facts, not appending session diaries.
+Snapshot: 2026-12-09; repository HEAD is authoritative. Update this file by replacing stale facts, not appending session diaries.
 
 Production: https://hayazi-code.github.io/persian-metro/
 Backlog: https://github.com/hayazi-code/persian-metro/issues
@@ -11,7 +11,7 @@ Backlog: https://github.com/hayazi-code/persian-metro/issues
 - Route focus: selected service is full opacity; remaining original tracks stay visible at 34%, unrelated markers/labels at 58%. All 24 menu services now use explicit individual path memberships; no color-family fallback remains. The 4/5/6 shared green branches were visually reviewed on desktop. Usual map-era service is represented; temporary reroutes and peak-only variants are not inferred.
 - Station catalog and dot crosswalk: 750 entries across 24 route sequences, 495 distinct GTFS IDs reportedly have crosswalk entries. Many associations remain heuristic and need an evidence-based audit. Ring the true SVG glyph only; preserve selected GTFS ID for arrivals.
 - Live board: north/south direction control, at most four upcoming trains in a selected direction, and an unknown-direction option when relevant. Production feed coverage, freshness, CORS behavior and Worker deployment remain unverified.
-- Full-width phone line/station panel, automatic zoom-dependent labels, five themes, safe-area/fullscreen behavior and opt-in schematic location are implemented. Browser emulation passed; physical iPhone/iPad verification remains pending.
+- The full-width phone line/station drawer covers portrait and compact touch landscape layouts. Map navigation retains capture through pan and pinch, resolves deliberate taps in one place, and preserves relative zoom on viewport changes. Browser emulation covers phone and tablet layouts. Physical iPhone/iPad gesture, safe-area and Home Screen verification remains pending.
 - Route-isolation release: PR #18 was merged to `main` as `b5890cc2cec52e41792ae831b0bf628a2bcc3147`. GitHub Pages was directly verified after propagation: the new route script loaded and Line 6 lit only its explicit path rather than the old green color family.
 - Browser QA foundation: PR #8 was merged to `main` as `055a243f625d4023255a16e168e66d20fee43c73`. Local validation passed 11 Playwright checks in Chromium and WebKit with mocked GTFS-RT, covering route controls, F/B isolation, station/ring behavior, arrivals and iPhone/iPad emulation. Its first remote browser-QA run (#9) is in progress; mocked results are not live-feed or physical-device verification.
 

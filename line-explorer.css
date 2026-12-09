@@ -12,7 +12,7 @@ body[data-motion=on] #map :is(.line-background-dimmed,.line-lit,.line-context-di
 #lines .route-key[data-line] .route-mark{width:40px;height:40px;display:block}
 #lines .route-key[data-line]:hover{background:var(--soft,#f4eddf)}
 #lines .route-key[data-line]:focus-visible,#lines .route-key[data-line][aria-pressed=true]{outline:2px solid var(--accent,#a67b37);outline-offset:-1px;background:var(--soft,#f4eddf)}
-@media(max-width:700px){#lines .route-family{gap:10px;padding:5px 0}#lines .route-key[data-line]{width:52px;height:52px;flex-basis:52px}#lines .route-key[data-line] .route-mark{width:44px;height:44px}}
+@media (max-width:700px), (max-width:950px) and (max-height:500px) and (pointer:coarse){#lines .route-family{gap:10px;padding:5px 0}#lines .route-key[data-line]{width:52px;height:52px;flex-basis:52px}#lines .route-key[data-line] .route-mark{width:44px;height:44px}}
 #line-explorer-details[hidden],#line-explorer-chip[hidden]{display:none!important}
 #line-explorer-details{margin-top:16px;padding:12px;border:1px solid var(--edge,#d9c9a9);border-radius:12px;background:var(--panel,#fff)}
 .line-explorer-title,.line-explorer-order{display:flex;align-items:center;gap:8px;justify-content:space-between}
