@@ -215,6 +215,38 @@ class MapBrowserTests(unittest.TestCase):
                 self.select(page, route)
                 self.clear(page)
 
+    def test_park_labels_fit_and_yield_to_stations(self):
+        page = self.open_map()
+        labels = page.locator("#park-labels > g")
+        expect(labels).to_have_count(12)
+        expect(page.locator('#park-labels [data-park-landmark="true"]')).to_have_count(3)
+        expect(page.locator('#map [data-park-replaced="true"]')).to_have_count(9)
+        expect(page.locator("#park-green-wood")).to_have_attribute("aria-label", "آرامستان گرین‌وود")
+        page.evaluate("document.fonts.ready")
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        self.assertTrue(labels.evaluate_all("""nodes => nodes.every(g => {
+          const p = document.getElementById(g.dataset.parkShape);
+          const b = g.getBBox(), m = p.getCTM().inverse().multiply(g.getCTM());
+          return g.dataset.parkFit !== 'false' &&
+            [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]]
+              .every(([x,y]) => p.isPointInFill(new DOMPoint(x,y).matrixTransform(m)));
+        })"""))
+        for _ in range(3):
+            page.locator("#plus").click()
+            page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+            self.assertTrue(labels.evaluate_all("""nodes => {
+              const map = document.getElementById('map');
+              const visible = n => getComputedStyle(n).visibility !== 'hidden' &&
+                getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().width > 0;
+              const stops = [...map.querySelectorAll('g[data-kind="station"],g[data-kind="major"]')]
+                .filter(visible).map(n => n.getBoundingClientRect());
+              return nodes.filter(visible).every(g => {
+                const a = g.getBoundingClientRect();
+                return !stops.some(b => a.left < b.right && a.right > b.left &&
+                  a.top < b.bottom && a.bottom > b.top);
+              });
+            }"""))
+
     def test_f_does_not_highlight_b_brighton(self):
         page = self.open_map()
         self.select(page, "F")
