@@ -6,6 +6,7 @@ Production: https://hayazi-code.github.io/persian-metro/
 Backlog: https://github.com/hayazi-code/persian-metro/issues
 
 ## Current functionality and uncertainty
+- Interactive startup requests the map SVG once and mounts the parsed document without cloning it. The static map remains available without JavaScript or after an interactive load failure. Pan and zoom apply the latest view and update the station ring and labels on the same animation frame.
 - Line-first menu (خطوط مترو), 24 individual roundels grouped into 11 route-color families without redundant text, station list and reverse order; no separate station search, guide, route planner or print/export UI. Optional cartographic legend is hidden by default. Keep map station labels and unambiguous dots clickable.
 - Route focus: selected service is full opacity; remaining original tracks stay visible at 34%, unrelated markers/labels at 58%. All 24 menu services now use explicit individual path memberships; no color-family fallback remains. The 4/5/6 shared green branches were visually reviewed on desktop. Usual map-era service is represented; temporary reroutes and peak-only variants are not inferred.
 - Station catalog and dot crosswalk: 755 entries across 24 route sequences and 495 distinct GTFS parents checked against the official MTA inventory and static feed. 185 parents have confirmed SVG glyphs; 310 retain provisional candidates. See [station audit](docs/STATION-AUDIT.md) for the evidence and unresolved records.
