@@ -668,13 +668,16 @@ function placeMapLabels(band,anchor,route){
   const mutedContext=route&&item.el.classList.contains('line-context-dimmed');
   const selectedLabel=anchor?(item.el===anchor.node||!!anchor.id&&item.stop===anchor.id):item.stop===selected&&reveal>=.44;
   const isStation=kind==='station'||kind==='major';
-  const eligible=item.el.dataset.parkFit!=='false'&&(selectedLabel||core||airport||
+  // At the smallest overview, let other major stations fill gaps if the
+  // preferred hubs cannot fit. Never force a label through an obstacle.
+  const compactBackup=compactOverview&&kind==='major'&&!core&&!selectedLabel&&reveal<minScale;
+  const eligible=item.el.dataset.parkFit!=='false'&&(selectedLabel||core||airport||compactBackup||
    reveal>=Math.max(minScale,Number(item.el.dataset.minScale)||0));
   if(!eligible)continue;
   const naturalHeight=Math.max(1,(box.b-box.y)/lineCount)*edit[2]*scale;
   // Only major hubs are enlarged substantially at overview scale.
-  const target=selectedLabel?8.5:core?hubHeight:kind==='major'?7:kind==='station'?7:airport?7:0;
-  const cap=core?6.5:kind==='major'?3.2:kind==='station'?1.6:airport?3:1;
+  const target=selectedLabel?8.5:core||compactBackup?hubHeight:kind==='major'?7:kind==='station'?7:airport?7:0;
+  const cap=core||compactBackup?6.5:kind==='major'?3.2:kind==='station'?1.6:airport?3:1;
   const zoomScale=target?Math.max(1,Math.min(cap,target/naturalHeight)):1;
   if(isStation&&!selectedLabel&&naturalHeight*zoomScale<4.4)continue;
   const s=edit[2]*zoomScale;
@@ -682,11 +685,13 @@ function placeMapLabels(band,anchor,route){
   const iconClearance=icon?icon.r+Math.max(2.5,3/scale):-Infinity;
   const original=moveBox(box,edit[0],edit[1],s);
   const transferDx=Math.max(0,iconClearance-original.x);
-  const priority=selectedLabel?110:core?100:airport?86:rank;
-  candidates.push({item,b:moveBox(original,transferDx),s,priority:priority-(mutedContext?8:0),transferDx,iconClearance,isStation});
+  const priority=selectedLabel?110:core?100:compactBackup?87+(item.dot ? .5 : 0):airport?86:rank;
+  candidates.push({item,b:moveBox(original,transferDx),s,priority:priority-(mutedContext?8:0),transferDx,iconClearance,isStation,compactBackup});
  }
  candidates.sort((a,b)=>b.priority-a.priority);
- for(const {item,b,s,transferDx,iconClearance,isStation} of candidates){
+ let placedStations=0;
+ for(const {item,b,s,transferDx,iconClearance,isStation,compactBackup} of candidates){
+  if(compactBackup&&placedStations>=3)continue;
   const {kind,dot,edit}=item;
   const pad=(compactOverview ? .25 : reveal<.44 ? .45 : reveal<.72 ? 1.1 : 1)/scale;
   // Keep boroughs, waterways and fitted park/cemetery labels at their
@@ -700,6 +705,17 @@ function placeMapLabels(band,anchor,route){
    const d=stepSize, outer=Math.min(maxOffset,2*d);
    choices.push([0,-d],[0,d],[-d,0],[d,0],[-d,-d],[d,-d],[-d,d],[d,d],
     [0,-outer],[0,outer],[-outer,0],[outer,0]);
+  }
+  // Only tiny overviews need a wider search: up to 56 map units (roughly
+  // eight CSS pixels on a phone). Preserve the verified station side.
+  if(compactOverview&&overviewHub&&!fixed){
+   const extra=[];
+   for(let x=-56;x<=56;x+=14)for(let y=-56;y<=56;y+=14){
+    const distance=Math.hypot(x,y);
+    if(distance>0&&distance<=56)extra.push([x,y]);
+   }
+   extra.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
+   choices.push(...extra);
   }
   // At overview, a slightly smaller hub name is preferable to dropping it.
   // Fit around the original station side and keep a minimum text height.
@@ -717,7 +733,7 @@ function placeMapLabels(band,anchor,route){
     }
     if(blocked(test,pad))continue;
     placements.set(item,[edit[0]+transferDx+dx,edit[1]+dy,size]);
-    reserve(test,pad);break;
+    reserve(test,pad);if(isStation)placedStations++;break;
    }
    if(placements.has(item))break;
   }

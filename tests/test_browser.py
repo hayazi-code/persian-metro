@@ -18,6 +18,38 @@ ARTIFACTS = ROOT / "qa-artifacts"
 # Explicit inventory rather than relying on the current DOM to define success.
 ROUTES = set("1234567ACEBDFMGJZLNQRWS") | {"SI"}
 
+CARTOGRAPHIC_SYMBOL_OVERLAPS = """() => {
+    const map = document.getElementById('map');
+    const nodes = [...map.querySelectorAll('g[data-kind],g[data-adaptive-kind]')]
+        .filter(g => g.matches('g[data-adaptive-kind]') || [
+            'major','station','neighborhood','borough','park','water','geo','rail','road','airport'
+        ].includes(g.dataset.kind));
+    const symbols = [...map.querySelectorAll(
+        'g[id^="fa-path"][aria-label^="خط "],g[data-kind="route"],[id^="circle"],path:is(.st68,.st84)'
+    )].filter(g => !g.closest('defs,.metro-legend-part')).map(g => {
+        if (g.matches('g[id^="fa-path"]')) {
+            const m = g.getScreenCTM(), c = new DOMPoint(26,26).matrixTransform(m);
+            const r = 26 * Math.hypot(m.a,m.c);
+            return new DOMRect(c.x-r,c.y-r,2*r,2*r);
+        }
+        const b = g.getBoundingClientRect();
+        if (g.id.startsWith('circle')) {
+            const scale = map.getScreenCTM().a;
+            if (Math.max(b.width,b.height) > 20 * scale + .01) return null;
+        }
+        return b;
+    }).filter(b => b && b.width > 0 && b.height > 0);
+    return nodes.filter(g => getComputedStyle(g).visibility === 'visible')
+        .flatMap(g => {
+            const a = g.getBoundingClientRect();
+            return symbols.filter(b => {
+                const w = Math.min(a.right,b.right) - Math.max(a.left,b.left);
+                const h = Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top);
+                return w >= .5 && h >= .5 && w*h >= .75;
+            }).map(() => g.getAttribute('aria-label') || g.id);
+        });
+}"""
+
 
 def varint(n):
     data = bytearray()
@@ -255,38 +287,7 @@ class MapBrowserTests(unittest.TestCase):
             "#map g[data-kind='neighborhood'], #map g[data-adaptive-kind='neighborhood']"
         )
         snapshot = """nodes => nodes.map(g => [g.style.visibility, g.getAttribute('transform')])"""
-        overlaps = """() => {
-            const map = document.getElementById('map');
-            const nodes = [...map.querySelectorAll('g[data-kind],g[data-adaptive-kind]')]
-                .filter(g => g.matches('g[data-adaptive-kind]') || [
-                    'major','station','neighborhood','borough','park','water','geo','rail','road','airport'
-                ].includes(g.dataset.kind));
-            const symbols = [...map.querySelectorAll(
-                'g[id^="fa-path"][aria-label^="خط "],g[data-kind="route"],[id^="circle"],path:is(.st68,.st84)'
-            )].filter(g => !g.closest('defs,.metro-legend-part')).map(g => {
-                if (g.matches('g[id^="fa-path"]')) {
-                    const m = g.getScreenCTM(), c = new DOMPoint(26,26).matrixTransform(m);
-                    const r = 26 * Math.hypot(m.a,m.c);
-                    return new DOMRect(c.x-r,c.y-r,2*r,2*r);
-                }
-                const b = g.getBoundingClientRect();
-                if (g.id.startsWith('circle')) {
-                    const scale = map.getScreenCTM().a;
-                    if (Math.max(b.width,b.height) > 20 * scale + .01) return null;
-                }
-                return b;
-            }).filter(b => b && b.width > 0 && b.height > 0);
-            return nodes.filter(g => getComputedStyle(g).visibility === 'visible')
-                .flatMap(g => {
-                    const a = g.getBoundingClientRect();
-                    return symbols.filter(b => {
-                        const w = Math.min(a.right,b.right) - Math.max(a.left,b.left);
-                        const h = Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top);
-                        return w >= .5 && h >= .5 && w*h >= .75;
-                    }).map(() => g.getAttribute('aria-label') || g.id);
-                });
-        }"""
-        self.assertEqual(page.evaluate(overlaps), [])
+        self.assertEqual(page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS), [])
         overview = labels.evaluate_all(snapshot)
         self.assertGreater(sum(visibility != "hidden" for visibility, _ in overview), 10)
         for _ in range(3):
@@ -322,7 +323,7 @@ class MapBrowserTests(unittest.TestCase):
             )
             page.evaluate(frame)
             self.assertEqual(labels.evaluate_all(snapshot), detail)
-        self.assertEqual(page.evaluate(overlaps), [])
+        self.assertEqual(page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS), [])
 
     def test_park_labels_fit_and_yield_to_stations(self):
         page = self.open_map()
@@ -459,6 +460,10 @@ class MapBrowserTests(unittest.TestCase):
         page = self.open_map(device=device, engine="webkit")
         overview_stations = page.locator("#map g:is([data-kind='major'], [data-kind='station']):visible")
         expect(overview_stations.nth(2)).to_be_visible()
+        page.evaluate("document.fonts.ready")
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        expect(overview_stations.nth(2)).to_be_visible()
+        self.assertEqual(page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS), [])
         self.select(page, "F")
         self.clear(page)
         self.open_franklin(page)
