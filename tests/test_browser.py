@@ -179,6 +179,21 @@ class MapBrowserTests(unittest.TestCase):
         self.assertIn("Noto Naskh Arabic", upper_east.locator("text").evaluate("(n) => getComputedStyle(n).fontFamily"))
         expect(page.locator('#map g[data-kind="geo"] text.neighborhood-lettering, #map g[data-kind="station"] text.neighborhood-lettering, #map g[data-kind="major"] text.neighborhood-lettering, #map g[data-kind="park"] text.neighborhood-lettering')).to_have_count(0)
 
+    def test_city_hall_approved_translation(self):
+        page = self.open_map()
+        city_hall = page.locator("#map #fa-g18500")
+        complex_label = page.locator("#map #fa-new_12660")
+        expect(city_hall).to_have_attribute("aria-label", "عمارت شهرداری")
+        expect(complex_label).to_have_attribute("aria-label", "خیابان چمبرز ـ پل بروکلین ـ عمارت شهرداری")
+        expect(city_hall.locator("text.city-hall-lettering")).to_have_text("عمارت شهرداری")
+        expect(complex_label.locator("text.city-hall-lettering")).to_have_text("عمارت شهرداری")
+        expect(complex_label.locator("path")).to_have_count(2)
+        expect(page.locator('#map g[data-kind="station"][aria-label*="تالار شهر"]')).to_have_count(0)
+        for route, stop in (("R", "R24"), ("6", "640")):
+            self.select(page, route)
+            expect(page.locator(f'.line-explorer-stops button[data-station-id="{stop}"]')).to_contain_text("عمارت شهرداری")
+            self.clear(page)
+
     def test_all_route_controls_select_and_reset(self):
         page = self.open_map()
         routes = page.locator("#lines button[data-line]").evaluate_all(
