@@ -642,6 +642,7 @@ function placeMapLabels(band,anchor,route){
  const minHubHeight=compactOverview?4.5:5.5;
  // Choose clearance at the smallest CSS scale that can use this band.
  const scale=labelBandStep**band/labelBandHysteresis;
+ const maxScale=labelBandStep**(band+1)*labelBandHysteresis;
  const overlaps=(a,b,p)=>a.x<b.r+p&&a.r>b.x-p&&a.y<b.b+p&&a.b>b.y-p;
  // Lay out in map coordinates across the whole scene. Offscreen labels
  // reserve the same space as onscreen labels, even at viewport edges.
@@ -655,7 +656,11 @@ function placeMapLabels(band,anchor,route){
  function blocked(b,p){return cells(b,p,k=>(grid.get(k)||[]).some(o=>overlaps(b,o.b,p+o.p)))}
 
  for(const {box,dot} of labelScene.obstacles){
-  if(dot&&Math.max(box.r-box.x,box.b-box.y)*reveal<1.5)continue;
+  // Ignore a dot only if its footprint cannot reach the overlap test's
+  // 0.5 CSS-pixel minimum dimension anywhere in the current zoom band.
+  // Smaller dots may still be visible with a non-scaling stroke; keep
+  // them as obstacles too, rather than making assumptions about WebKit.
+  if(dot&&Math.max(box.r-box.x,box.b-box.y)*maxScale<.5)continue;
   reserve(box,(dot ? .2 : compactOverview ? .2 : .45)/scale);
  }
  // Airport symbols carry meaning even at overview scale.
@@ -693,7 +698,8 @@ function placeMapLabels(band,anchor,route){
  for(const {item,b,s,transferDx,iconClearance,isStation,compactBackup} of candidates){
   if(compactBackup&&placedStations>=3)continue;
   const {kind,dot,edit}=item;
-  const pad=(compactOverview ? .25 : reveal<.44 ? .45 : reveal<.72 ? 1.1 : 1)/scale;
+  const halo=kind==='major'&&reveal<.48 ? .75 : 0;
+  const pad=(Math.max(halo,compactOverview ? .25 : reveal<.44 ? .45 : reveal<.72 ? 1.1 : 1))/scale;
   // Keep boroughs, waterways and fitted park/cemetery labels at their
   // checked anchors. Other labels can resolve a conflict within a small radius.
   const fixed=kind==='borough'||kind==='water'||item.el.hasAttribute('data-park-shape');

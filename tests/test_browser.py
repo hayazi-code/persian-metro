@@ -20,6 +20,20 @@ ROUTES = set("1234567ACEBDFMGJZLNQRWS") | {"SI"}
 
 CARTOGRAPHIC_SYMBOL_OVERLAPS = """() => {
     const map = document.getElementById('map');
+    const project = g => {
+        const b = g.getBBox(), m = g.getScreenCTM();
+        const p = [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]]
+            .map(([x,y]) => new DOMPoint(x,y).matrixTransform(m));
+        const x = Math.min(...p.map(v => v.x)), y = Math.min(...p.map(v => v.y));
+        return new DOMRect(x,y,Math.max(...p.map(v => v.x))-x,Math.max(...p.map(v => v.y))-y);
+    };
+    const rect = b => [b.x,b.y,b.width,b.height].map(n => +n.toFixed(3));
+    const intersection = (a,b) => {
+        const w = Math.min(a.right,b.right) - Math.max(a.left,b.left);
+        const h = Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top);
+        return [w,h];
+    };
+    const significant = ([w,h]) => w >= .5 && h >= .5 && w*h >= .75;
     const nodes = [...map.querySelectorAll('g[data-kind],g[data-adaptive-kind]')]
         .filter(g => g.matches('g[data-adaptive-kind]') || [
             'major','station','neighborhood','borough','park','water','geo','rail','road','airport'
@@ -27,26 +41,33 @@ CARTOGRAPHIC_SYMBOL_OVERLAPS = """() => {
     const symbols = [...map.querySelectorAll(
         'g[id^="fa-path"][aria-label^="خط "],g[data-kind="route"],[id^="circle"],path:is(.st68,.st84)'
     )].filter(g => !g.closest('defs,.metro-legend-part')).map(g => {
-        if (g.matches('g[id^="fa-path"]')) {
+        const roundel = g.matches('g[id^="fa-path"]');
+        const dot = g.id.startsWith('circle');
+        let b, projected;
+        if (roundel) {
             const m = g.getScreenCTM(), c = new DOMPoint(26,26).matrixTransform(m);
             const r = 26 * Math.hypot(m.a,m.c);
-            return new DOMRect(c.x-r,c.y-r,2*r,2*r);
+            b = projected = new DOMRect(c.x-r,c.y-r,2*r,2*r);
+        } else {
+            b = g.getBoundingClientRect();
+            if (dot && Math.max(b.width,b.height) > 20 * map.getScreenCTM().a + .01) return null;
+            projected = project(g);
         }
-        const b = g.getBoundingClientRect();
-        if (g.id.startsWith('circle')) {
-            const scale = map.getScreenCTM().a;
-            if (Math.max(b.width,b.height) > 20 * scale + .01) return null;
-        }
-        return b;
-    }).filter(b => b && b.width > 0 && b.height > 0);
+        return {id:g.id,kind:roundel?'roundel':dot?'dot':g.matches('path')?'airport':'route',b,projected};
+    }).filter(o => o && o.b.width > 0 && o.b.height > 0);
     return nodes.filter(g => getComputedStyle(g).visibility === 'visible')
         .flatMap(g => {
             const a = g.getBoundingClientRect();
-            return symbols.filter(b => {
-                const w = Math.min(a.right,b.right) - Math.max(a.left,b.left);
-                const h = Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top);
-                return w >= .5 && h >= .5 && w*h >= .75;
-            }).map(() => g.getAttribute('aria-label') || g.id);
+            const projected = project(g);
+            return symbols.filter(o => significant(intersection(a,o.b))).map(o => {
+                const measured = intersection(a,o.b), geometric = intersection(projected,o.projected);
+                return {label:g.getAttribute('aria-label')||g.id,labelId:g.id,symbol:o.id,kind:o.kind,
+                    measured:measured.map(n=>+n.toFixed(3)),geometric:geometric.map(n=>+n.toFixed(3)),
+                    labelRect:rect(a),labelProjected:rect(projected),
+                    symbolRect:rect(o.b),symbolProjected:rect(o.projected),
+                    geometricOverlap:significant(geometric),
+                    scale:+map.getScreenCTM().a.toFixed(5)};
+            });
         });
 }"""
 
@@ -463,7 +484,8 @@ class MapBrowserTests(unittest.TestCase):
         page.evaluate("document.fonts.ready")
         page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
         expect(overview_stations.nth(2)).to_be_visible()
-        self.assertEqual(page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS), [])
+        collisions = page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS)
+        self.assertEqual(collisions, [], f"{device}: rendered versus projected SVG collision pairs: {collisions}")
         self.select(page, "F")
         self.clear(page)
         self.open_franklin(page)
