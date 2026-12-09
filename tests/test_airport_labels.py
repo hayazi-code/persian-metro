@@ -24,3 +24,15 @@ class AirportLabelTests(unittest.TestCase):
             "fa-new_11736": "path47613",
             "fa-new_11744": "path47635",
         })
+
+    def test_airport_clearance_is_not_subject_to_small_dot_cutoff(self):
+        source = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn(
+            "if(airportSymbolIds.includes(el.id))airportBoxes.set(el.id,b);\n   else obstacles.push(b);",
+            source,
+        )
+        self.assertIn(
+            "for(const o of labelScene.airportBoxes.values())if(overlaps(o,extent))reserve(o,.75/scale);",
+            source,
+        )
+
