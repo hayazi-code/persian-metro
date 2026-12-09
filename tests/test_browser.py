@@ -152,6 +152,36 @@ class MapBrowserTests(unittest.TestCase):
         expect(page.locator("#map")).not_to_have_class(re.compile(r"\bline-focus\b"))
         expect(page.locator("#map .line-lit, #map .line-background-dimmed, #map .line-context-dimmed, #map .line-transfer-relevant, #map .line-transfer-muted")).to_have_count(0)
 
+    def test_interactive_map_loads_once_and_batches_wheel_zoom(self):
+        page = self.open_map()
+        result = page.locator("#map").evaluate("""async map => {
+            const requests = performance.getEntriesByType('resource')
+                .filter(entry => new URL(entry.name).pathname.endsWith('/map.svg'))
+                .map(entry => entry.initiatorType);
+            const {left, top, width, height} = map.getBoundingClientRect();
+            const initialWidth = map.viewBox.baseVal.width;
+            let writes = 0;
+            const observer = new MutationObserver(records => writes += records.length);
+            observer.observe(map, {attributeFilter: ['viewBox']});
+            // Dispatch a burst before the browser can paint.
+            for (let i = 0; i < 8; i++) {
+                map.dispatchEvent(new WheelEvent('wheel', {
+                    clientX: left + width / 2, clientY: top + height / 2,
+                    deltaY: -10, cancelable: true,
+                }));
+            }
+            const immediateWrites = observer.takeRecords().length;
+            await new Promise(requestAnimationFrame);
+            const frameWrites = writes + observer.takeRecords().length;
+            observer.disconnect();
+            return {requests, immediateWrites, frameWrites,
+                    ratio: map.viewBox.baseVal.width / initialWidth};
+        }""")
+        self.assertEqual(result["requests"], ["fetch"])
+        self.assertEqual(result["immediateWrites"], 0)
+        self.assertEqual(result["frameWrites"], 1)
+        self.assertAlmostEqual(result["ratio"], 0.8728426325, places=6)
+
     def test_neighborhood_typography_is_scoped_and_font_failure_is_safe(self):
         page = self.open_map()
         neighborhoods = page.locator('#map g[data-kind="neighborhood"], #map g[data-adaptive-kind="neighborhood"]')
