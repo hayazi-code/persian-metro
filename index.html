@@ -311,6 +311,22 @@ function labelVisibility(item,on){
 }
 function buildLabelScene(){
  const rootInverse=map.getCTM().inverse(),items=[],obstacles=[],airportBoxes=new Map();
+ // Central Park West: align each line of the 81 St museum label with
+ // the neighboring local station labels, keeping the first line at its stop.
+ const museum=map.getElementById('fa-g15658'),neighbor=map.getElementById('fa-g15648');
+ if(museum&&neighbor&&!museum.hasAttribute('data-cpw-aligned')){
+  const lines=Array.from(museum.children).filter(el=>el.localName==='path');
+  if(lines.length===2){
+   const target=mapBox(neighbor,rootInverse).x;
+   const parent=rootInverse.multiply(museum.getCTM()),inv=parent.inverse();
+   for(const line of lines){
+    const dx=target-mapBox(line,rootInverse).x;
+    const x=inv.a*dx,y=inv.b*dx;
+    line.setAttribute('transform','translate('+x.toFixed(6)+' '+y.toFixed(6)+') '+(line.getAttribute('transform')||''));
+   }
+   museum.setAttribute('data-cpw-aligned','true');
+  }
+ }
  const edits={
   'fa-new_12069':[-5,-5,.82], // JFK title: center above plane, inside terminal loop.
   'pilot-fa-26':[-17,9,1], // New Lots terminus: clear the airport-transfer pictogram.
