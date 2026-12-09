@@ -18,6 +18,59 @@ ARTIFACTS = ROOT / "qa-artifacts"
 # Explicit inventory rather than relying on the current DOM to define success.
 ROUTES = set("1234567ACEBDFMGJZLNQRWS") | {"SI"}
 
+CARTOGRAPHIC_SYMBOL_OVERLAPS = """() => {
+    const map = document.getElementById('map');
+    const project = g => {
+        const b = g.getBBox(), m = g.getScreenCTM();
+        const p = [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]]
+            .map(([x,y]) => new DOMPoint(x,y).matrixTransform(m));
+        const x = Math.min(...p.map(v => v.x)), y = Math.min(...p.map(v => v.y));
+        return new DOMRect(x,y,Math.max(...p.map(v => v.x))-x,Math.max(...p.map(v => v.y))-y);
+    };
+    const rect = b => [b.x,b.y,b.width,b.height].map(n => +n.toFixed(3));
+    const intersection = (a,b) => {
+        const w = Math.min(a.right,b.right) - Math.max(a.left,b.left);
+        const h = Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top);
+        return [w,h];
+    };
+    const significant = ([w,h]) => w >= .5 && h >= .5 && w*h >= .75;
+    const nodes = [...map.querySelectorAll('g[data-kind],g[data-adaptive-kind]')]
+        .filter(g => g.matches('g[data-adaptive-kind]') || [
+            'major','station','neighborhood','borough','park','water','geo','rail','road','airport'
+        ].includes(g.dataset.kind));
+    const symbols = [...map.querySelectorAll(
+        'g[id^="fa-path"][aria-label^="خط "],g[data-kind="route"],[id^="circle"],path:is(.st68,.st84)'
+    )].filter(g => !g.closest('defs,.metro-legend-part')).map(g => {
+        const roundel = g.matches('g[id^="fa-path"]');
+        const dot = g.id.startsWith('circle');
+        let b, projected;
+        if (roundel) {
+            const m = g.getScreenCTM(), c = new DOMPoint(26,26).matrixTransform(m);
+            const r = 26 * Math.hypot(m.a,m.c);
+            b = projected = new DOMRect(c.x-r,c.y-r,2*r,2*r);
+        } else {
+            b = g.getBoundingClientRect();
+            if (dot && Math.max(b.width,b.height) > 20 * map.getScreenCTM().a + .01) return null;
+            projected = project(g);
+        }
+        return {id:g.id,kind:roundel?'roundel':dot?'dot':g.matches('path')?'airport':'route',b,projected};
+    }).filter(o => o && o.b.width > 0 && o.b.height > 0);
+    return nodes.filter(g => getComputedStyle(g).visibility === 'visible')
+        .flatMap(g => {
+            const a = g.getBoundingClientRect();
+            const projected = project(g);
+            return symbols.filter(o => significant(intersection(a,o.b))).map(o => {
+                const measured = intersection(a,o.b), geometric = intersection(projected,o.projected);
+                return {label:g.getAttribute('aria-label')||g.id,labelId:g.id,symbol:o.id,kind:o.kind,
+                    measured:measured.map(n=>+n.toFixed(3)),geometric:geometric.map(n=>+n.toFixed(3)),
+                    labelRect:rect(a),labelProjected:rect(projected),
+                    symbolRect:rect(o.b),symbolProjected:rect(o.projected),
+                    geometricOverlap:significant(geometric),
+                    scale:+map.getScreenCTM().a.toFixed(5)};
+            });
+        });
+}"""
+
 
 def varint(n):
     data = bytearray()
@@ -245,6 +298,86 @@ class MapBrowserTests(unittest.TestCase):
                 self.select(page, route)
                 self.clear(page)
 
+    def test_cartographic_labels_clear_symbols_and_stay_stable(self):
+        page = self.open_map()
+        frame = "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+        page.evaluate("document.fonts.ready")
+        page.evaluate(frame)
+        labels = page.locator(
+            "#map g[data-kind='station'], #map g[data-kind='major'], "
+            "#map g[data-kind='neighborhood'], #map g[data-adaptive-kind='neighborhood']"
+        )
+        snapshot = """nodes => nodes.map(g => [g.style.visibility, g.getAttribute('transform')])"""
+        self.assertEqual(page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS), [])
+        overview = labels.evaluate_all(snapshot)
+        self.assertGreater(sum(visibility != "hidden" for visibility, _ in overview), 10)
+        for _ in range(3):
+            page.locator("#plus").click()
+        page.evaluate(frame)
+        detail = labels.evaluate_all(snapshot)
+        self.assertGreater(sum(v != "hidden" for v, _ in detail),
+                           sum(v != "hidden" for v, _ in overview))
+
+        svg = page.locator("#map")
+        old_view = svg.get_attribute("viewBox")
+        rect = svg.bounding_box()
+        x, y = rect["x"] + rect["width"] * .55, rect["y"] + rect["height"] * .5
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x - 150, y + 75, steps=8)
+        page.mouse.up()
+        page.evaluate(frame)
+        self.assertNotEqual(svg.get_attribute("viewBox"), old_view)
+        self.assertEqual(labels.evaluate_all(snapshot), detail)
+
+        for delta in (1, -1, 1, -1):
+            page.mouse.wheel(0, delta)
+            page.evaluate(frame)
+            self.assertEqual(labels.evaluate_all(snapshot), detail)
+
+        for theme in ("historical", "classic", "sleek", "modern", "minimal"):
+            page.locator("#creative-theme").evaluate(
+                """(e, theme) => {
+                    e.value = theme;
+                    e.dispatchEvent(new Event('change'));
+                }""", theme
+            )
+            page.evaluate(frame)
+            self.assertEqual(labels.evaluate_all(snapshot), detail)
+        self.assertEqual(page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS), [])
+
+    def test_park_labels_fit_and_yield_to_stations(self):
+        page = self.open_map()
+        labels = page.locator("#park-labels > g")
+        expect(labels).to_have_count(12)
+        expect(page.locator('#park-labels [data-park-landmark="true"]')).to_have_count(3)
+        expect(page.locator('#map [data-park-replaced="true"]')).to_have_count(9)
+        expect(page.locator("#park-green-wood")).to_have_attribute("aria-label", "آرامستان گرین‌وود")
+        page.evaluate("document.fonts.ready")
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        self.assertTrue(labels.evaluate_all("""nodes => nodes.every(g => {
+          const p = document.getElementById(g.dataset.parkShape);
+          const b = g.getBBox(), m = p.getCTM().inverse().multiply(g.getCTM());
+          return g.dataset.parkFit !== 'false' &&
+            [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]]
+              .every(([x,y]) => p.isPointInFill(new DOMPoint(x,y).matrixTransform(m)));
+        })"""))
+        for _ in range(3):
+            page.locator("#plus").click()
+            page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+            self.assertTrue(labels.evaluate_all("""nodes => {
+              const map = document.getElementById('map');
+              const visible = n => getComputedStyle(n).visibility !== 'hidden' &&
+                getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().width > 0;
+              const stops = [...map.querySelectorAll('g[data-kind="station"],g[data-kind="major"]')]
+                .filter(visible).map(n => n.getBoundingClientRect());
+              return nodes.filter(visible).every(g => {
+                const a = g.getBoundingClientRect();
+                return !stops.some(b => a.left < b.right && a.right > b.left &&
+                  a.top < b.bottom && a.bottom > b.top);
+              });
+            }"""))
+
     def test_f_does_not_highlight_b_brighton(self):
         page = self.open_map()
         self.select(page, "F")
@@ -346,6 +479,13 @@ class MapBrowserTests(unittest.TestCase):
 
     def mobile_smoke(self, device):
         page = self.open_map(device=device, engine="webkit")
+        overview_stations = page.locator("#map g:is([data-kind='major'], [data-kind='station']):visible")
+        expect(overview_stations.nth(2)).to_be_visible()
+        page.evaluate("document.fonts.ready")
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        expect(overview_stations.nth(2)).to_be_visible()
+        collisions = page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS)
+        self.assertEqual(collisions, [], f"{device}: rendered versus projected SVG collision pairs: {collisions}")
         self.select(page, "F")
         self.clear(page)
         self.open_franklin(page)
