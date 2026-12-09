@@ -284,7 +284,13 @@ var $=id=>document.getElementById(id), map=$('map'),vp=$('viewport'), by={}, sel
 
 /* Adaptive Persian map labels: preserve original vector artwork and station geometry.
    All distances are computed in original map coordinates; visibility uses actual CSS pixel scale. */
-let labelScene=null,labelFrame=0,labelDisabled=false;
+let labelScene=null,labelFrame=0,labelDisabled=false,labelBand=null,labelLayouts=new Map(),lastLabelLayout=null;
+const labelBandStep=2**(1/6),labelBandHysteresis=1.035;
+const labelHierarchy={
+ borough:[0,74], major:[.22,90], station:[.44,80], airport:[.38,66],
+ landmark:[.36,64], water:[.27,62], park:[.33,60], neighborhood:[.48,55], geo:[.53,51],
+ rail:[.64,49], road:[.82,30]
+};
 let stationAnchor=null,stationRing=null,stationDotIndex=null,stationFocusToken=0;
 const labelKinds=new Set(['station','major','road','geo','neighborhood','park','airport','rail','water','borough']);
 // The eight geo labels on borough boundaries remain separate from neighborhood names.
@@ -330,8 +336,13 @@ async function loadNeighborhoodFont(){
    if(replaceNeighborhoodLettering(item.el,item.name))item.box=mapBox(item.el,inverse);
    item.lastTransform=null;
   }
+  labelLayouts.clear();lastLabelLayout=null;
   scheduleLabelLayout();
- }catch(e){console.warn('Neighborhood font unavailable; preserving original labels',e);scheduleLabelLayout()}
+ }catch(e){
+  console.warn('Neighborhood font unavailable; preserving original labels',e);
+  labelLayouts.clear();lastLabelLayout=null;
+  scheduleLabelLayout();
+ }
 }
 const coreHub=/میدان تایمز|گرند سنترال|ایستگاه پن|میدان یونیون|مرکز بارکلیز|جکسون هایتس|ورزشگاه یانکی|تقاطع برادوی|خیابان فلت‌بوش ـ دانشگاه بروکلین|میدان کلمبوس|مرکز تجارت|خیابان جی ـ متروتک|میدان کورت/;
 const airportMain=/^فرودگاه (جان اف کندی|لاگواردیا)$/;
@@ -408,6 +419,7 @@ function localizeCityHallLabels(){
    fit(text,b);
    if(item){item.box=mapBox(g,inverse);item.lastTransform=null}
   }
+  labelLayouts.clear();lastLabelLayout=null;
   scheduleLabelLayout();
  }).catch(e=>console.warn('City Hall font refit unavailable',e));
 }
@@ -461,12 +473,13 @@ function installParkLabels(){
    item.el.dataset.parkFit=String(fitParkLabel(item.el,spec));
    item.box=mapBox(item.el,rootInverse);
   }
+  labelLayouts.clear();lastLabelLayout=null;
   scheduleLabelLayout();
  }).catch(()=>{});
 }
 function buildLabelScene(){
  if(!map.getElementById('park-labels'))installParkLabels();
- const rootInverse=map.getCTM().inverse(),items=[],obstacles=[],airportBoxes=new Map();
+ const rootInverse=map.getCTM().inverse(),items=[],obstacles=[],airportBoxes=new Map(),dotBoxes=new Map();
  // Central Park West: align each line of the 81 St museum label with
  // the neighboring local station labels, keeping the first line at its stop.
  const museum=map.getElementById('fa-g15658'),neighbor=map.getElementById('fa-g15648');
@@ -499,7 +512,10 @@ function buildLabelScene(){
   el.setAttribute('data-adaptive-kind',kind);el.setAttribute('data-adaptive-name',n);named.push(el);
  }
  for(const el of named){
-  const kind=el.getAttribute('data-kind')||el.getAttribute('data-adaptive-kind');
+  if(el.closest('.metro-legend-part'))continue;
+  const sourceKind=el.getAttribute('data-kind')||el.getAttribute('data-adaptive-kind');
+  // The two ferry-terminal names share the water layer with waterbody names.
+  const kind=['fa-g24078','fa-g24124'].includes(el.id)?'landmark':sourceKind;
   const name=el.getAttribute('aria-label')||el.getAttribute('data-adaptive-name')||'';
   let box,parent;
   try{box=mapBox(el,rootInverse);parent=rootInverse.multiply(el.parentNode.getCTM())}catch(_){continue}
@@ -508,17 +524,47 @@ function buildLabelScene(){
   const lineCount=(kind==='station'||kind==='major')?Math.max(1,Array.from(el.children).filter(c=>c.localName==='path'||c.localName==='text').length):1;
   items.push({el,kind,name,box,parent,original:el.getAttribute('transform'),originalVisibility:el.style.visibility,visible:null,lastTransform:null,edit,lineCount:Math.min(3,lineCount),core:kind==='major'&&coreHub.test(name),airport:kind==='airport'&&airportMain.test(name),stop:el.getAttribute('data-stop')});
  }
- // Keep all original station dots, route glyphs and airport pictograms intact.
- const fixed=new Set([...map.querySelectorAll('g[id^="fa-path"][aria-label^="خط "], [id^="circle"]'),...airportSymbolIds.map(id=>map.getElementById(id)).filter(Boolean)]);
+ // Use the full route roundel footprint, including the background beyond
+ // the Persian glyph. Roundel lettering uses a 52-unit source viewBox.
+ const roundels='g[id^="fa-path"][aria-label^="خط "]';
+ const crosswalk=Object.values(window.MetroStationDotCrosswalk||{});
+ const sourceDots=crosswalk.flatMap(entry=>entry.dots||[]).map(id=>map.getElementById(id)).filter(Boolean);
+ const fixed=new Set([...map.querySelectorAll(roundels+',g[data-kind="route"],[id^="circle"]'),
+  ...sourceDots,...airportSymbolIds.map(id=>map.getElementById(id)).filter(Boolean)]);
  for(const el of fixed){
+  if(el.closest('defs,.metro-legend-part'))continue;
   try{
-   const b=mapBox(el,rootInverse);
+   let b=mapBox(el,rootInverse);
+   if(el.matches(roundels)){
+    const m=rootInverse.multiply(el.getCTM());
+    const center=new DOMPoint(26,26).matrixTransform(m);
+    const radius=26*Math.max(Math.hypot(m.a,m.c),Math.hypot(m.b,m.d));
+    b={x:center.x-radius,y:center.y-radius,r:center.x+radius,b:center.y+radius};
+   }
    if(![b.x,b.y,b.r,b.b].every(Number.isFinite)||b.r<=b.x||b.b<=b.y)continue;
-   if(el.id.startsWith('circle')&&(b.r-b.x>19||b.b-b.y>19))continue;
-   if(airportSymbolIds.includes(el.id))airportBoxes.set(el.id,b);
-   else obstacles.push(b);
+   if(airportSymbolIds.includes(el.id)){airportBoxes.set(el.id,b);continue}
+   const dot=!el.matches(roundels+',g[data-kind="route"]');
+   if(dot&&Math.max(b.r-b.x,b.b-b.y)>20)continue;
+   if(dot)dotBoxes.set(el.id,b);
+   obstacles.push({box:b,dot});
   }catch(_){}
  }
+ // Use reviewed associations only to constrain movement of a label already
+ // placed beside its dot. Selection, hit targets and ring anchors are independent.
+ const dotsByLabel=new Map();
+ for(const entry of crosswalk){
+  if(!entry.label||(!entry.reviewed&&!entry.manual))continue;
+  if(!dotsByLabel.has(entry.label))dotsByLabel.set(entry.label,new Set());
+  for(const id of entry.dots||[])dotsByLabel.get(entry.label).add(id);
+ }
+ for(const item of items){
+  const dots=[...(dotsByLabel.get(item.el.id)||[])].map(id=>dotBoxes.get(id)).filter(Boolean);
+  const b=item.box;
+  const distance=p=>Math.hypot(Math.max(b.x-p.r,p.x-b.r,0),Math.max(b.y-p.b,p.y-b.b,0));
+  const closest=dots.sort((a,b)=>distance(a)-distance(b))[0];
+  if(closest&&distance(closest)<=24)item.dot=closest;
+ }
+ items.sort((a,b)=>a.box.y-b.box.y||a.box.x-b.box.x);
  return {items,obstacles,airportBoxes};
 }
 function scheduleLabelLayout(){
@@ -534,14 +580,44 @@ function scheduleLabelLayout(){
 }
 function layoutMapLabels(){
  if(!labelScene)labelScene=buildLabelScene();
- const scale=Math.min(map.clientWidth/view[2],map.clientHeight/view[3]);
- const reveal=scale;
- if(!Number.isFinite(scale)||scale<=0)return;
- const margin=40/scale;
- const extent={x:view[0]-margin,y:view[1]-margin,r:view[0]+view[2]+margin,b:view[1]+view[3]+margin};
- const overlaps=(a,b,p=0)=>a.x<b.r+p&&a.r>b.x-p&&a.y<b.b+p&&a.b>b.y-p;
- // A screen-sized spatial grid avoids quadratic intersection tests while panning or pinching.
- const cell=48/scale,grid=new Map();
+ const actualScale=Math.min(map.clientWidth/view[2],map.clientHeight/view[3]);
+ if(!Number.isFinite(actualScale)||actualScale<=0)return;
+ // Stable scale bands with hysteresis keep labels fixed during a pan and
+ // prevent oscillation when a wheel or pinch hovers near a band boundary.
+ const step=labelBandStep,hysteresis=labelBandHysteresis;
+ const band=Math.floor(Math.log(actualScale)/Math.log(step));
+ if(labelBand===null||actualScale<step**labelBand/hysteresis||
+    actualScale>=step**(labelBand+1)*hysteresis)labelBand=band;
+ const anchor=stationAnchor;
+ const route=lineExplorer?.activeRoute?.();
+ if(lastLabelLayout&&(lastLabelLayout.anchor!==anchor||lastLabelLayout.route!==route||
+    lastLabelLayout.selected!==selected))labelLayouts.clear();
+ if(lastLabelLayout?.band===labelBand&&lastLabelLayout.anchor===anchor&&
+    lastLabelLayout.route===route&&lastLabelLayout.selected===selected)return;
+ lastLabelLayout={band:labelBand,anchor,route,selected};
+ map.classList.toggle('adaptive-overview',step**(labelBand+.5)<.48);
+ let placements=labelLayouts.get(labelBand);
+ if(!placements){
+  placements=placeMapLabels(labelBand,anchor,route);
+  // Keep adjacent zoom levels warm during repeated wheel and pinch gestures.
+  if(labelLayouts.size>=12)labelLayouts.delete(labelLayouts.keys().next().value);
+  labelLayouts.set(labelBand,placements);
+ }
+ for(const item of labelScene.items){
+  const placement=placements.get(item);
+  if(placement)labelTransform(item,...placement);
+  labelVisibility(item,!!placement);
+ }
+}
+function placeMapLabels(band,anchor,route){
+ const placements=new Map();
+ const reveal=labelBandStep**(band+.5);
+ // Choose clearance at the smallest CSS scale that can use this band.
+ const scale=labelBandStep**band/labelBandHysteresis;
+ const overlaps=(a,b,p)=>a.x<b.r+p&&a.r>b.x-p&&a.y<b.b+p&&a.b>b.y-p;
+ // Lay out in map coordinates across the whole scene. Offscreen labels
+ // reserve the same space as onscreen labels, even at viewport edges.
+ const cell=48,grid=new Map();
  function cells(b,p,fn){
   for(let i=Math.floor((b.x-p)/cell);i<=Math.floor((b.r+p)/cell);i++)
    for(let j=Math.floor((b.y-p)/cell);j<=Math.floor((b.b+p)/cell);j++)if(fn(i+','+j))return true;
@@ -549,67 +625,75 @@ function layoutMapLabels(){
  }
  function reserve(b,p){cells(b,p,k=>{if(!grid.has(k))grid.set(k,[]);grid.get(k).push({b,p});return false})}
  function blocked(b,p){return cells(b,p,k=>(grid.get(k)||[]).some(o=>overlaps(b,o.b,p+o.p)))}
- map.classList.toggle('adaptive-overview',scale<.48);
- // At overview, subpixel dots and small route glyphs are not meaningful obstacles.
- // At local scales they regain priority and are never hidden.
- for(const o of labelScene.obstacles)if(overlaps(o,extent)&&(scale>=.72||Math.max(o.r-o.x,o.b-o.y)*scale>=4.5))reserve(o,.35/scale);
- // Airport symbols carry meaning even at overview scale. Keep their clearance
- // independent of the small-dot cutoff, with a modest screen-pixel buffer.
- for(const o of labelScene.airportBoxes.values())if(overlaps(o,extent))reserve(o,.75/scale);
+
+ for(const {box,dot} of labelScene.obstacles){
+  if(dot&&Math.max(box.r-box.x,box.b-box.y)*reveal<1.5)continue;
+  reserve(box,(dot ? .2 : .45)/scale);
+ }
+ // Airport symbols carry meaning even at overview scale.
+ for(const o of labelScene.airportBoxes.values())reserve(o,.75/scale);
+ if(anchor?.kind==='stop')reserve({x:anchor.x,y:anchor.y,r:anchor.x,b:anchor.y},10/scale);
  const candidates=[];
  for(const item of labelScene.items){
   const {kind,core,airport,box,edit,lineCount}=item;
-  if(item.el.closest('.metro-legend-part')){labelVisibility(item,true);continue}
-  const mutedContext=map.classList.contains('line-focus')&&item.el.classList.contains('line-context-dimmed');
-  const selectedLabel=stationAnchor?(item.el===stationAnchor.node||!!stationAnchor.id&&item.stop===stationAnchor.id):item.stop===selected&&scale>=.45;
+  const [minScale,rank]=labelHierarchy[kind];
+  const mutedContext=route&&item.el.classList.contains('line-context-dimmed');
+  const selectedLabel=anchor?(item.el===anchor.node||!!anchor.id&&item.stop===anchor.id):item.stop===selected&&reveal>=.44;
   const isStation=kind==='station'||kind==='major';
-  const detail=scale>=.72;
-  const eligible=selectedLabel||kind==='borough'||(kind==='major'&&(core||reveal>=.22))||
-   (kind==='station'&&reveal>=.48)||(airport)||(kind==='airport'&&reveal>=.40)||
-   (kind==='park'&&item.el.dataset.parkFit!=='false'&&reveal>=(Number(item.el.dataset.minScale)||.25))||(kind==='water'&&reveal>=.27)||((kind==='geo'||kind==='neighborhood')&&reveal>=.42)||
-   (kind==='rail'&&reveal>=.60)||(kind==='road'&&reveal>=.72);
-  if(!eligible){labelVisibility(item,false);continue}
+  const eligible=item.el.dataset.parkFit!=='false'&&(selectedLabel||core||airport||
+   reveal>=Math.max(minScale,Number(item.el.dataset.minScale)||0));
+  if(!eligible)continue;
   const naturalHeight=Math.max(1,(box.b-box.y)/lineCount)*edit[2]*scale;
-  // Only major hubs are enlarged substantially at overview scale; local labels reveal with zoom.
+  // Only major hubs are enlarged substantially at overview scale.
   const target=selectedLabel?8.5:core?7.5:kind==='major'?7:kind==='station'?7:airport?7:0;
   const cap=core?6.5:kind==='major'?3.2:kind==='station'?1.6:airport?3:1;
   const zoomScale=target?Math.max(1,Math.min(cap,target/naturalHeight)):1;
+  if(isStation&&!selectedLabel&&naturalHeight*zoomScale<4.4)continue;
   const s=edit[2]*zoomScale;
-  let transferDx=0;
   const icon=labelScene.airportBoxes.get(airportTransferIcons[item.el.id]);
-  if(icon){
-   const originalBox=moveBox(box,edit[0],edit[1],s);
-   transferDx=Math.max(0,icon.r+Math.max(2.5,3/scale)-originalBox.x);
-  }
-  const b=moveBox(box,edit[0]+transferDx,edit[1],s);
-  if(!overlaps(b,extent)|| (isStation&&!selectedLabel&&naturalHeight*zoomScale<4.4)){
-   labelVisibility(item,false);continue;
-  }
-  const priority=selectedLabel?110:core?100:kind==='major'?90:airport?86:kind==='station'?80:kind==='borough'?72:kind==='airport'?64:kind==='park'?58:kind==='water'?54:kind==='rail'?45:(kind==='geo'||kind==='neighborhood')?40:30;
-  candidates.push({item,b,s,priority:priority-(mutedContext?8:0),detail,transferDx,icon});
+  const iconClearance=icon?icon.r+Math.max(2.5,3/scale):-Infinity;
+  const original=moveBox(box,edit[0],edit[1],s);
+  const transferDx=Math.max(0,iconClearance-original.x);
+  const priority=selectedLabel?110:core?100:airport?86:rank;
+  candidates.push({item,b:moveBox(original,transferDx),s,priority:priority-(mutedContext?8:0),transferDx,iconClearance,isStation});
  }
- candidates.sort((a,b)=>b.priority-a.priority||a.item.box.y-b.item.box.y||a.item.box.x-b.item.box.x);
- for(const {item,b,s,detail,transferDx,icon} of candidates){
-  const kind=item.kind;
-  const pad=(detail?1:1.3)/scale;
-  // Prefer original cartographic anchors; permit only small, local shifts at detailed scales.
-  // Secondary geography yields to station labels; don't move it across the map.
-  let choices=[[0,0]];
-  if(!detail&&item.core){const d=3/scale;choices.push([0,-d],[0,d],[-d,0],[d,0])}
-  if(detail){
-   if(kind==='station'||kind==='major')choices.push([0,-5],[0,5],[-6,0],[6,0],[0,-10],[0,10],[-10,0],[10,0]);
-   else if(kind!=='borough'&&kind!=='park')choices.push([0,-8],[0,8],[-10,0],[10,0],[0,-15],[0,15],[-15,0],[15,0]);
+ candidates.sort((a,b)=>b.priority-a.priority);
+ for(const {item,b,s,transferDx,iconClearance,isStation} of candidates){
+  const {kind,dot,edit}=item;
+  const pad=(reveal<.44 ? .45 : reveal<.72 ? 1.1 : 1)/scale;
+  // Keep boroughs, waterways and fitted park/cemetery labels at their
+  // checked anchors. Other labels can resolve a conflict within a small radius.
+  const fixed=kind==='borough'||kind==='water'||item.el.hasAttribute('data-park-shape');
+  const overviewHub=reveal<.44&&(item.core||kind==='major');
+  const stepSize=overviewHub?Math.min(12,4/scale):isStation?Math.min(6,2.5/scale):Math.min(8,3/scale);
+  const choices=[[0,0]];
+  if(!fixed&&(reveal>=.44||overviewHub||item.airport)){
+   const d=stepSize, outer=Math.min(overviewHub?24:isStation?11:15,2*d);
+   choices.push([0,-d],[0,d],[-d,0],[d,0],[-d,-d],[d,-d],[-d,d],[d,d],
+    [0,-outer],[0,outer],[-outer,0],[outer,0]);
   }
-  let placed=false;
-  for(const [dx,dy] of choices){
-   const test=moveBox(b,dx,dy);
-   if(icon&&test.x<icon.r+Math.max(2.5,3/scale)-.001)continue;
-   if(blocked(test,pad))continue;
-   labelTransform(item,item.edit[0]+transferDx+dx,item.edit[1]+dy,s);
-   labelVisibility(item,true);reserve(test,pad);placed=true;break;
+  // At overview, a slightly smaller hub name is preferable to dropping it.
+  // Fit around the original station side and keep a minimum text height.
+  const minScale=overviewHub?Math.min(s,Math.max(1,5.5*item.lineCount/((item.box.b-item.box.y)*scale))):s;
+  const scales=minScale<s?[s,minScale]:[s];
+  for(const size of scales){
+   const footprint=moveBox(b,0,0,size/s);
+   for(const [dx,dy] of choices){
+    const test=moveBox(footprint,dx,dy);
+    if(test.x<iconClearance-.001)continue;
+    if(dot){
+     const x=(dot.x+dot.r)/2,y=(dot.y+dot.b)/2;
+     if((item.box.x>=dot.r&&test.x<x)||(item.box.r<=dot.x&&test.r>x)||
+        (item.box.y>=dot.b&&test.y<y)||(item.box.b<=dot.y&&test.b>y))continue;
+    }
+    if(blocked(test,pad))continue;
+    placements.set(item,[edit[0]+transferDx+dx,edit[1]+dy,size]);
+    reserve(test,pad);break;
+   }
+   if(placements.has(item))break;
   }
-  if(!placed)labelVisibility(item,false);
  }
+ return placements;
 }
 
 function setView(v){if(!v.every(Number.isFinite)||v[2]<=0||v[3]<=0)return;const [x,y,w,h]=v;const bound=(p,size,total)=>size>=total?(total-size)/2:Math.max(-size*.12,Math.min(total-size+size*.12,p));view=[bound(x,w,2500),bound(y,h,2700),w,h];map.setAttribute('viewBox',view.join(' '));paintStationRing();scheduleLabelLayout()}function fit(x,y,w,h){var r=vp.clientWidth/vp.clientHeight;if(!r||!isFinite(r))return [x,y,w,h];if(w/h>r){var nh=w/r;y-=(nh-h)/2;h=nh}else{var nw=h*r;x-=(nw-w)/2;w=nw}return [x,y,w,h]}const regionPresets={all:[0,0,2500,2700,'نمای کلی شهر'],man:[90,155,880,1690,'منهتن'],bk:[400,1290,1580,1410,'بروکلین'],qn:[730,470,1770,1470,'کویینز'],bx:[60,0,1280,760,'برانکس'],si:[0,2100,560,600,'استتن آیلند']};let activeRegion=null;function setActiveRegion(id){activeRegion=id||null;Object.keys(regionPresets).forEach(k=>{const b=$(k),on=k===id;if(b){b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))}})}function region(x,y,w,h,label,id){setView(fit(x,y,w,h));setActiveRegion(id)}function home(){var v=fit(0,0,2500,2700);baseW=v[2];region(0,0,2500,2700,'نمای کلی شهر','all')};function point(cx,cy){var rect=map.getBoundingClientRect();return [(cx-rect.left)/Math.max(1,rect.width),(cy-rect.top)/Math.max(1,rect.height)]}function zoom(f,ax=.5,ay=.5){var [x,y,w,h]=view,nw=Math.max(45,Math.min(baseW*1.6,w*f)),nh=h*nw/w;setView([x+(w-nw)*ax,y+(h-nh)*ay,nw,nh]);setActiveRegion(null)}const mobile=matchMedia('(max-width:700px)');function sidebar(open){document.body.classList.toggle('sidebar-open',mobile.matches&&open);document.body.classList.toggle('wide',!mobile.matches&&!open);$('toggle').setAttribute('aria-expanded',String(open));vp.closest('.maparea').inert=mobile.matches&&open&&!document.body.classList.contains('map-only');$('toggle-label').textContent=open?(mobile.matches?'نقشه':'بستن فهرست'):(mobile.matches?'خطوط':'خطوط مترو');$('toggle').setAttribute('aria-label',open?(mobile.matches?'بازگشت به نقشه':'بستن فهرست'):'خطوط مترو');requestAnimationFrame(resize)}function sidebarIsOpen(){return mobile.matches?document.body.classList.contains('sidebar-open'):!document.body.classList.contains('wide')}function syncSidebar(){sidebar(!mobile.matches)}let toastTimer;function toast(t){const n=$('map-toast');n.textContent=t;n.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.hidden=true,3500)}function center(){var s=by[selected];region(s.x-300,s.y-260,600,520,s.name)}function select(id,focus){const s=by[id];if(!s)return;selected=id;scheduleLabelLayout();document.querySelectorAll('.hit').forEach(g=>{const on=g.dataset.stop===id;g.classList.toggle('selected',on);g.setAttribute('aria-pressed',String(on))});if(focus)center()}
@@ -780,7 +864,7 @@ stationDotClick=e=>{
  openMapStation(owners[0].g,dot,owners[0].id);return true
 };
 for(const g of map.querySelectorAll('g[data-kind="station"],g[data-kind="major"]')){if(g.dataset.stop)continue;g.setAttribute('role','button');g.setAttribute('tabindex','0');g.addEventListener('click',e=>{if(suppress&&e.detail!==0)return;openMapStation(g)});g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();openMapStation(g)}})}
-if(window.MetroMapExport)window.MetroMapExport({map,vp,relayout:scheduleLabelLayout,notice:toast,withView:(box,fn)=>{const previous=view.slice();try{setView(box);layoutMapLabels();return fn()}finally{setView(previous);layoutMapLabels()}}});
+if(window.MetroMapExport)window.MetroMapExport({map,vp,relayout:scheduleLabelLayout,notice:toast,withView:(box,fn)=>{const previous=view.slice(),previousBand=labelBand;try{labelBand=null;setView(box);layoutMapLabels();return fn()}finally{labelBand=previousBand;setView(previous);layoutMapLabels()}}});
 if(window.MetroLineExplorer)lineExplorer=window.MetroLineExplorer({map,vp,routeMarks,routes,by,catalog,openEntry:(entry,route)=>{if(by[entry.id]){select(entry.id,true)}else{const anchor=markStation(entry.id,entry.node,entry.name,route);if(anchor){region(anchor.x-240,anchor.y-240,480,480,entry.name);if(anchor.kind!=='stop')toast('نقطهٔ دقیق این ایستگاه هنوز تأیید نشده است.')}else toast('موقعیت این ایستگاه روی نقشه هنوز ثبت نشده است.');openLive(entry.name,entry.ids||[entry.id])}if(mobile.matches)sidebar(false);revealMenuStation()},select:(id,f)=>select(id,f),center,showLines:()=>sidebar(true),hideSidebar:()=>sidebar(false),relayout:scheduleLabelLayout,notice:toast,fa});
 if(window.MetroCreative)window.MetroCreative({map,vp,data,relayout:scheduleLabelLayout,centerOn:s=>region(s.x-220,s.y-220,440,440,'پیرامون ایستگاه نزدیک')});
 loadNeighborhoodFont();
