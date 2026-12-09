@@ -152,6 +152,33 @@ class MapBrowserTests(unittest.TestCase):
         expect(page.locator("#map")).not_to_have_class(re.compile(r"\bline-focus\b"))
         expect(page.locator("#map .line-lit, #map .line-background-dimmed, #map .line-context-dimmed, #map .line-transfer-relevant, #map .line-transfer-muted")).to_have_count(0)
 
+    def test_neighborhood_typography_is_scoped_and_font_failure_is_safe(self):
+        page = self.open_map()
+        neighborhoods = page.locator('#map g[data-kind="neighborhood"], #map g[data-adaptive-kind="neighborhood"]')
+        expect(neighborhoods).to_have_count(106)
+        expect(page.locator('#map g[data-kind="geo"]')).to_have_count(8)
+        upper_east = page.locator("#map #fa-g481")
+        expect(upper_east).to_have_attribute("data-kind", "neighborhood")
+        # All third-party fonts are blocked by open_map; vector outlines remain.
+        expect(upper_east.locator("path")).to_have_count(1)
+        expect(page.locator("#map text.neighborhood-lettering")).to_have_count(0)
+        self.assertTrue(upper_east.locator("path").evaluate(
+            "(n) => getComputedStyle(n).fill !== getComputedStyle(document.querySelector('#map g[data-kind=station] path')).fill"
+        ))
+        # Exercise the replacement geometry with an offline font-load stub.
+        # This tests the DOM and bounding boxes, not the appearance of actual Naskh.
+        page.add_init_script("""(() => {
+            const load = document.fonts.load.bind(document.fonts);
+            document.fonts.load = (font, text) => font.includes('Noto Naskh Arabic')
+                ? Promise.resolve([{status: 'loaded'}]) : load(font, text);
+        })()""")
+        page.reload(wait_until="domcontentloaded")
+        expect(upper_east.locator("text.neighborhood-lettering")).to_have_text("آپر ایست ساید", timeout=60000)
+        expect(page.locator("#map text.neighborhood-lettering")).to_have_count(106)
+        expect(upper_east.locator("path")).to_have_count(0)
+        self.assertIn("Noto Naskh Arabic", upper_east.locator("text").evaluate("(n) => getComputedStyle(n).fontFamily"))
+        expect(page.locator('#map g[data-kind="geo"] text.neighborhood-lettering, #map g[data-kind="station"] text.neighborhood-lettering, #map g[data-kind="major"] text.neighborhood-lettering, #map g[data-kind="park"] text.neighborhood-lettering')).to_have_count(0)
+
     def test_all_route_controls_select_and_reset(self):
         page = self.open_map()
         routes = page.locator("#lines button[data-line]").evaluate_all(
