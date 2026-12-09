@@ -53,5 +53,6 @@ body.map-only #line-explorer-chip{display:none!important}
 #line-tap-picker .line-tap-head button{min-width:32px;min-height:32px;border:0;background:transparent;font-size:18px}
 #line-tap-picker p{font-size:11px;line-height:1.65;margin:4px 0;color:var(--ink,#183832)}
 .line-tap-options{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
-.line-tap-options button{display:grid;place-items:center}
-.line-tap-options .route-mark{width:30px;height:30px}
+.line-tap-options button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;touch-action:manipulation}
+#line-tap-picker .line-tap-options .route-mark{width:30px;height:30px;overflow:hidden;pointer-events:none}
+#line-tap-picker .line-tap-options .route-mark *{pointer-events:none}

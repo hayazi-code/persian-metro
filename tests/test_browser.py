@@ -18,6 +18,59 @@ ARTIFACTS = ROOT / "qa-artifacts"
 # Explicit inventory rather than relying on the current DOM to define success.
 ROUTES = set("1234567ACEBDFMGJZLNQRWS") | {"SI"}
 
+CARTOGRAPHIC_SYMBOL_OVERLAPS = """() => {
+    const map = document.getElementById('map');
+    const project = g => {
+        const b = g.getBBox(), m = g.getScreenCTM();
+        const p = [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]]
+            .map(([x,y]) => new DOMPoint(x,y).matrixTransform(m));
+        const x = Math.min(...p.map(v => v.x)), y = Math.min(...p.map(v => v.y));
+        return new DOMRect(x,y,Math.max(...p.map(v => v.x))-x,Math.max(...p.map(v => v.y))-y);
+    };
+    const rect = b => [b.x,b.y,b.width,b.height].map(n => +n.toFixed(3));
+    const intersection = (a,b) => {
+        const w = Math.min(a.right,b.right) - Math.max(a.left,b.left);
+        const h = Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top);
+        return [w,h];
+    };
+    const significant = ([w,h]) => w >= .5 && h >= .5 && w*h >= .75;
+    const nodes = [...map.querySelectorAll('g[data-kind],g[data-adaptive-kind]')]
+        .filter(g => g.matches('g[data-adaptive-kind]') || [
+            'major','station','neighborhood','borough','park','water','geo','rail','road','airport'
+        ].includes(g.dataset.kind));
+    const symbols = [...map.querySelectorAll(
+        'g[id^="fa-path"][aria-label^="خط "],g[data-kind="route"],[id^="circle"],path:is(.st68,.st84)'
+    )].filter(g => !g.closest('defs,.metro-legend-part')).map(g => {
+        const roundel = g.matches('g[id^="fa-path"]');
+        const dot = g.id.startsWith('circle');
+        let b, projected;
+        if (roundel) {
+            const m = g.getScreenCTM(), c = new DOMPoint(26,26).matrixTransform(m);
+            const r = 26 * Math.hypot(m.a,m.c);
+            b = projected = new DOMRect(c.x-r,c.y-r,2*r,2*r);
+        } else {
+            b = g.getBoundingClientRect();
+            if (dot && Math.max(b.width,b.height) > 20 * map.getScreenCTM().a + .01) return null;
+            projected = project(g);
+        }
+        return {id:g.id,kind:roundel?'roundel':dot?'dot':g.matches('path')?'airport':'route',b,projected};
+    }).filter(o => o && o.b.width > 0 && o.b.height > 0);
+    return nodes.filter(g => getComputedStyle(g).visibility === 'visible')
+        .flatMap(g => {
+            const a = g.getBoundingClientRect();
+            const projected = project(g);
+            return symbols.filter(o => significant(intersection(a,o.b))).map(o => {
+                const measured = intersection(a,o.b), geometric = intersection(projected,o.projected);
+                return {label:g.getAttribute('aria-label')||g.id,labelId:g.id,symbol:o.id,kind:o.kind,
+                    measured:measured.map(n=>+n.toFixed(3)),geometric:geometric.map(n=>+n.toFixed(3)),
+                    labelRect:rect(a),labelProjected:rect(projected),
+                    symbolRect:rect(o.b),symbolProjected:rect(o.projected),
+                    geometricOverlap:significant(geometric),
+                    scale:+map.getScreenCTM().a.toFixed(5)};
+            });
+        });
+}"""
+
 
 def varint(n):
     data = bytearray()
@@ -38,7 +91,7 @@ def message(field, value):
     return varint((field << 3) | 2) + varint(len(value)) + value
 
 
-def fixture(with_trains=True):
+def fixture(with_trains=True, station="239", route="2"):
     """Minimal GTFS-RT FeedMessage with six trips per direction at Franklin Av."""
     now = int(time.time())
     result = message(1, message(1, "2.0") + number(3, now))
@@ -47,12 +100,12 @@ def fixture(with_trains=True):
     for direction in ("N", "S"):
         for i in range(6):
             trip_id = f"fixture-{direction}-{i}"
-            trip = message(1, trip_id) + message(5, "2")
+            trip = message(1, trip_id) + message(5, route)
             arrival = now + 120 + 60 * i + (30 if direction == "S" else 0)
             stop = (
                 message(2, number(2, arrival))
                 + message(3, number(2, arrival + 20))
-                + message(4, "239" + direction)
+                + message(4, station + direction)
             )
             dest = message(4, "247" + direction)
             update = message(1, trip) + message(2, stop) + message(2, dest)
@@ -80,7 +133,7 @@ class MapBrowserTests(unittest.TestCase):
         cls.addClassCleanup(cls.server.shutdown)
         cls.addClassCleanup(cls.pw.stop)
 
-    def open_map(self, device=None, engine="chromium", feed_mode="fixture"):
+    def open_map(self, device=None, engine="chromium", feed_mode="fixture", station="239", route_id="2"):
         browser = getattr(self.pw, engine).launch()
         self.addCleanup(browser.close)
         context = browser.new_context(
@@ -104,7 +157,7 @@ class MapBrowserTests(unittest.TestCase):
                     route.fulfill(status=503, headers={"access-control-allow-origin": "*"})
                 else:
                     suffix = parsed.path.lower()
-                    body = fixture(suffix.endswith("gtfs") and feed_mode != "empty")
+                    body = fixture(suffix.endswith("gtfs") and feed_mode != "empty", station, route_id)
                     route.fulfill(status=200, body=body, headers={
                         "content-type": "application/x-protobuf",
                         "access-control-allow-origin": "*",
@@ -267,6 +320,86 @@ class MapBrowserTests(unittest.TestCase):
                 self.select(page, route)
                 self.clear(page)
 
+    def test_cartographic_labels_clear_symbols_and_stay_stable(self):
+        page = self.open_map()
+        frame = "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+        page.evaluate("document.fonts.ready")
+        page.evaluate(frame)
+        labels = page.locator(
+            "#map g[data-kind='station'], #map g[data-kind='major'], "
+            "#map g[data-kind='neighborhood'], #map g[data-adaptive-kind='neighborhood']"
+        )
+        snapshot = """nodes => nodes.map(g => [g.style.visibility, g.getAttribute('transform')])"""
+        self.assertEqual(page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS), [])
+        overview = labels.evaluate_all(snapshot)
+        self.assertGreater(sum(visibility != "hidden" for visibility, _ in overview), 10)
+        for _ in range(3):
+            page.locator("#plus").click()
+        page.evaluate(frame)
+        detail = labels.evaluate_all(snapshot)
+        self.assertGreater(sum(v != "hidden" for v, _ in detail),
+                           sum(v != "hidden" for v, _ in overview))
+
+        svg = page.locator("#map")
+        old_view = svg.get_attribute("viewBox")
+        rect = svg.bounding_box()
+        x, y = rect["x"] + rect["width"] * .55, rect["y"] + rect["height"] * .5
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x - 150, y + 75, steps=8)
+        page.mouse.up()
+        page.evaluate(frame)
+        self.assertNotEqual(svg.get_attribute("viewBox"), old_view)
+        self.assertEqual(labels.evaluate_all(snapshot), detail)
+
+        for delta in (1, -1, 1, -1):
+            page.mouse.wheel(0, delta)
+            page.evaluate(frame)
+            self.assertEqual(labels.evaluate_all(snapshot), detail)
+
+        for theme in ("historical", "classic", "sleek", "modern", "minimal"):
+            page.locator("#creative-theme").evaluate(
+                """(e, theme) => {
+                    e.value = theme;
+                    e.dispatchEvent(new Event('change'));
+                }""", theme
+            )
+            page.evaluate(frame)
+            self.assertEqual(labels.evaluate_all(snapshot), detail)
+        self.assertEqual(page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS), [])
+
+    def test_park_labels_fit_and_yield_to_stations(self):
+        page = self.open_map()
+        labels = page.locator("#park-labels > g")
+        expect(labels).to_have_count(12)
+        expect(page.locator('#park-labels [data-park-landmark="true"]')).to_have_count(3)
+        expect(page.locator('#map [data-park-replaced="true"]')).to_have_count(9)
+        expect(page.locator("#park-green-wood")).to_have_attribute("aria-label", "آرامستان گرین‌وود")
+        page.evaluate("document.fonts.ready")
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        self.assertTrue(labels.evaluate_all("""nodes => nodes.every(g => {
+          const p = document.getElementById(g.dataset.parkShape);
+          const b = g.getBBox(), m = p.getCTM().inverse().multiply(g.getCTM());
+          return g.dataset.parkFit !== 'false' &&
+            [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]]
+              .every(([x,y]) => p.isPointInFill(new DOMPoint(x,y).matrixTransform(m)));
+        })"""))
+        for _ in range(3):
+            page.locator("#plus").click()
+            page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+            self.assertTrue(labels.evaluate_all("""nodes => {
+              const map = document.getElementById('map');
+              const visible = n => getComputedStyle(n).visibility !== 'hidden' &&
+                getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().width > 0;
+              const stops = [...map.querySelectorAll('g[data-kind="station"],g[data-kind="major"]')]
+                .filter(visible).map(n => n.getBoundingClientRect());
+              return nodes.filter(visible).every(g => {
+                const a = g.getBoundingClientRect();
+                return !stops.some(b => a.left < b.right && a.right > b.left &&
+                  a.top < b.bottom && a.bottom > b.top);
+              });
+            }"""))
+
     def test_f_does_not_highlight_b_brighton(self):
         page = self.open_map()
         self.select(page, "F")
@@ -289,6 +422,57 @@ class MapBrowserTests(unittest.TestCase):
         expect(page.locator("#lb-name")).to_have_text(name)
         expect(page.locator("#selected-station-ring")).to_be_visible()
         expect(page.locator("#selected-station-ring")).to_have_attribute("data-anchor", "stop")
+
+    def assert_ring_at(self, page, glyph):
+        ring = page.locator("#selected-station-ring")
+        expect(ring).to_be_visible()
+        expect(ring).to_have_attribute("data-confidence", "matched")
+        point = page.locator("#map #" + glyph).bounding_box()
+        indicator = ring.bounding_box()
+        for axis, extent in (("x", "width"), ("y", "height")):
+            self.assertAlmostEqual(
+                point[axis] + point[extent] / 2,
+                indicator[axis] + indicator[extent] / 2,
+                delta=1,
+            )
+
+    def test_atlantic_list_dot_and_label_use_the_correct_parent(self):
+        page = self.open_map(station="R31", route_id="D")
+        self.select(page, "D")
+        stops = page.locator(".line-explorer-stops button[data-station-id]")
+        expect(stops.filter(has_text="مرکز بارکلیز")).to_have_count(1)
+        expect(page.locator('.line-explorer-stops button[data-station-id="D24"]')).to_have_count(0)
+        page.locator('.line-explorer-stops button[data-station-id="R31"]').click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle9334")
+
+        page.locator(".lb-close").click()
+        page.locator("#map #circle9334").click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle9334")
+
+        # The adjacent Brighton glyph belongs to D24, even with D selected.
+        page.locator("#map #circle11224").dispatch_event("click")
+        expect(page.locator(".lb-note")).to_contain_text("پیش‌بینی حرکت قطاری")
+        expect(page.locator(".lb-row")).to_have_count(0)
+
+        # The common transfer label exposes the complex, including the D parent.
+        page.locator("#map #pilot-fa-5").dispatch_event("click")
+        expect(page.locator(".lb-row")).to_have_count(4)
+
+    def test_local_glyph_and_map_label_open_the_same_station(self):
+        page = self.open_map(station="A50", route_id="C")
+        self.select(page, "C")
+        page.locator('.line-explorer-stops button[data-station-id="A50"]').click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle10386")
+        page.locator(".lb-close").click()
+        page.locator("#map #circle10386").click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle10386")
+        page.locator("#map #fa-g22424").dispatch_event("click")
+        expect(page.locator(".lb-note")).to_contain_text("پیش‌بینی حرکت قطاری")
+        expect(page.locator("#lb-name")).to_have_text("خیابان رالف")
 
     def test_station_board_direction_and_four_train_limit(self):
         page = self.open_map()
@@ -317,6 +501,13 @@ class MapBrowserTests(unittest.TestCase):
 
     def mobile_smoke(self, device):
         page = self.open_map(device=device, engine="webkit")
+        overview_stations = page.locator("#map g:is([data-kind='major'], [data-kind='station']):visible")
+        expect(overview_stations.nth(2)).to_be_visible()
+        page.evaluate("document.fonts.ready")
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        expect(overview_stations.nth(2)).to_be_visible()
+        collisions = page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS)
+        self.assertEqual(collisions, [], f"{device}: rendered versus projected SVG collision pairs: {collisions}")
         self.select(page, "F")
         self.clear(page)
         self.open_franklin(page)
@@ -409,17 +600,17 @@ class MapBrowserTests(unittest.TestCase):
                 const {x, y, width, height} = node.getBoundingClientRect();
                 return [x + width / 2, y + height / 2];
             };
-            const [cx, cy] = center(map.getElementById(franklin.dots[0]));
-            const otherDots = Object.values(crosswalk)
-                .filter(entry => entry.label !== franklin.label && entry.dots?.length &&
-                    (entry.preferred || entry.reviewed || entry.manual))
-                .map(entry => map.getElementById(entry.dots[0])).filter(Boolean).map(center);
+            const [cx, cy] = center(map.getElementById(franklin.anchors.default));
+            const otherDots = Object.entries(crosswalk)
+                .filter(([id]) => id !== '239')
+                .flatMap(([,entry]) => Object.values(entry.anchors || {}))
+                .map(id => map.getElementById(id)).filter(Boolean).map(center);
             // Find a real miss beside the dot, away from the painted station label
             // and any competing station dot.
             for (const [dx, dy] of [[10, 0], [-10, 0], [0, 10], [0, -10], [8, 8], [-8, -8]]) {
                 const x = Math.round(cx + dx), y = Math.round(cy + dy);
                 const hit = document.elementFromPoint(x, y);
-                if (!map.contains(hit) || hit.closest('[data-stop],[data-kind="station"],[data-kind="major"]')) continue;
+                if (!map.contains(hit) || hit.closest('[data-stop],[data-kind="station"],[data-kind="major"],[id^="circle"],g[id^="fa-path"][aria-label^="خط "],g[data-kind="route"]')) continue;
                 if (otherDots.some(([ox, oy]) => Math.hypot(ox - x, oy - y) < 16)) continue;
                 return {x, y};
             }

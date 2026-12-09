@@ -21,7 +21,7 @@ window.MetroLineExplorer=function(ctx){
  'B':['polyline2672','polyline2674','focus-orange-b-brighton'],
  'D':['focus-orange-d-north','focus-orange-bd-south','polyline2722','line2720'],
  'M':['polyline2662','polyline2642'],
- 'Q':['polyline2636'],
+ 'Q':['path43216','focus-yellow-q-brooklyn'],
  'N':['polyline2630','focus-yellow-bridge','polyline2692','line2690'],
  'R':['polyline2746','focus-yellow-midtown','line2772','focus-yellow-broadway','polyline2634','polyline2632'],
  'W':['polyline2628','line2772','focus-yellow-broadway','focus-yellow-whitehall','path47686']};
@@ -49,7 +49,10 @@ window.MetroLineExplorer=function(ctx){
   const shared={
    'focus-yellow-bridge':'M568.8,1622.5h173.5L940.7,1820.9',
    'focus-yellow-midtown':'M789.7,1065H380.8',
+   // The source polyline joins unrelated Broadway-local and Q Brooklyn artwork.
+   // Q's own Manhattan track is path43216, including its Second Avenue branch.
    'focus-yellow-broadway':source.getAttribute('d').split('M568.8')[0],
+   'focus-yellow-q-brooklyn':'M568.8'+source.getAttribute('d').split('M568.8')[1],
    'focus-yellow-whitehall':'M535.2,1570.1v10.1c3.9,3.3,6.9,7.4,10.5,11v103.8l-38.5,38.5V1837L527.6,1857.4'
   };
   for(const [id,d] of Object.entries(shared)){const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.id=id;p.setAttribute('class','st6 focus-only-segment');p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('aria-hidden','true');source.parentNode.insertBefore(p,source.nextSibling)}
@@ -152,6 +155,15 @@ window.MetroLineExplorer=function(ctx){
 
  const label=id=>routeMarks[id]?.match(/aria-label="([^"]+)"/)?.[1]||'خط';
  const badge=id=>routeMarks[id]||'';
+ // Route lettering and its colored disc are separate pieces of SVG artwork.
+ // Cover the original disc footprint so taps on empty space inside the letter
+ // select that explicit service rather than an underlying track.
+ for(const glyph of map.querySelectorAll('g[id^="fa-path"][aria-label^="خط "]')){
+  if(glyph.closest('defs,.metro-legend-part')||!keys.some(id=>label(id)===glyph.getAttribute('aria-label')))continue;
+  if(!/scale\(0\.205\)\s*translate\(-26 -26\)/.test(glyph.getAttribute('transform')||''))continue;
+  const hit=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  hit.setAttribute('class','route-roundel-hit');hit.setAttribute('cx','26');hit.setAttribute('cy','26');hit.setAttribute('r','25');hit.setAttribute('fill','transparent');hit.setAttribute('pointer-events','all');hit.setAttribute('aria-hidden','true');hit.style.cursor='pointer';glyph.insertBefore(hit,glyph.firstChild);
+ }
  function isExact(id){return !!exact[id]&&exact[id].every(x=>map.querySelector('#'+x))}
  function clear(){dismissPicker();unfilter();active=null;reverse=false;map.classList.remove('line-focus');for(const n of tracks)n.classList.remove('line-background-dimmed','line-lit');for(const b of grid.querySelectorAll('button[data-line]'))b.setAttribute('aria-pressed','false');grid.hidden=false;details.hidden=true;chip.hidden=true;details.replaceChildren();chip.replaceChildren();ctx.relayout?.()}
  function makeButton(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
@@ -218,19 +230,27 @@ window.MetroLineExplorer=function(ctx){
   const close=makeButton('×',dismissPicker);close.setAttribute('aria-label','بستن انتخاب خط');head.append(heading,close);picker.append(head);
   if(uncertain){const note=document.createElement('p');note.textContent='مسیر اختصاصی بعضی از این خطوط هنوز مشخص نشده است.';picker.append(note)}
   const row=document.createElement('div');row.className='line-tap-options';
-  for(const id of ids){const b=makeButton('',()=>{dismissPicker();activate(id)});b.innerHTML=badge(id);b.setAttribute('aria-label',label(id));b.title=label(id);row.append(b)}
+  for(const id of ids){
+   const b=makeButton('',null);b.dataset.line=id;b.innerHTML=badge(id);
+   b.setAttribute('aria-label',label(id));b.title=label(id);
+   const mark=b.querySelector('svg');if(mark){mark.setAttribute('aria-hidden','true');mark.setAttribute('focusable','false')}
+   // A chooser selection is explicit: never reinterpret it as a map tap or toggle it off.
+   b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const route=e.currentTarget.dataset.line;if(!ids.includes(route))return;dismissPicker();if(active!==route)activate(route)});
+   row.append(b)
+  }
   picker.append(row);picker.hidden=false;
   const rect=vp.getBoundingClientRect(),w=picker.offsetWidth,h=picker.offsetHeight;
   picker.style.left=Math.max(8,Math.min(rect.width-w-8,event.clientX-rect.left-w/2))+'px';
   let y=event.clientY-rect.top-h-14;if(y<8)y=event.clientY-rect.top+14;
   picker.style.top=Math.max(8,Math.min(rect.height-h-8,y))+'px';
-  picker.querySelector('.line-tap-options button')?.focus({preventScroll:true});
+  if(event.pointerType!=='touch'&&!matchMedia('(pointer:coarse)').matches)picker.querySelector('.line-tap-options button')?.focus({preventScroll:true});
  }
  function handleTap(e){
   dismissPicker();
-  if(e.detail===0||e.target.closest('[data-stop],g[data-kind="station"],g[data-kind="major"],[id^="circle"]'))return false;
-  const glyph=e.target.closest('g[id^="fa-path"][aria-label^="خط "]');
-  if(glyph){const id=keys.find(k=>label(k)===glyph.getAttribute('aria-label'));if(id&&groupFor(id)){activate(id);return true}}
+  if(e.detail===0||e.target.closest('[data-stop],g[data-kind="station"],g[data-kind="major"]'))return false;
+  const glyph=e.target.closest('g[id^="fa-path"][aria-label^="خط "],g[data-kind="route"][aria-label^="خط "]');
+  if(glyph){const id=keys.find(k=>label(k)===glyph.getAttribute('aria-label'));if(id&&groupFor(id)){if(active!==id)activate(id);return true}}
+  if(e.target.closest('[id^="circle"]'))return false;
   const screen=map.getScreenCTM();if(!screen)return false;
   const inv=screen.inverse(),x=inv.a*e.clientX+inv.c*e.clientY+inv.e,y=inv.b*e.clientX+inv.d*e.clientY+inv.f;
   const scale=Math.hypot(screen.a,screen.b);if(!(scale>0))return false;
