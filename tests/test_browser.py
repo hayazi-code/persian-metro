@@ -306,6 +306,48 @@ class MapBrowserTests(unittest.TestCase):
         self.assertGreaterEqual(board["y"], -1)
         self.assertLessEqual(board["y"] + board["height"], viewport["height"] + 1)
 
+    def test_iphone_touch_capture_transfer_keeps_pan_and_pinch(self):
+        # Synthetic events reproduce the bubbling capture-loss sequence.
+        # This is a state-machine regression, not physical iOS touch input.
+        page = self.open_map(device="iPhone 13", engine="webkit")
+        result = page.evaluate("""() => {
+            const svg = document.getElementById('map');
+            const child = svg.querySelector('.hit circle') || svg.querySelector('.hit');
+            if (!child) throw new Error('No station hit target');
+            setView([800, 1000, 400, 500]);
+            const rect = svg.getBoundingClientRect();
+            const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+            const read = () => svg.getAttribute('viewBox').split(' ').map(Number);
+            const fire = (target, type, id, dx, dy = 0) => target.dispatchEvent(
+                new PointerEvent(type, {bubbles: true, pointerType: 'touch',
+                    pointerId: id, clientX: x + dx, clientY: y + dy,
+                    buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1})
+            );
+            fire(child, 'pointerdown', 71, 0);
+            fire(child, 'pointermove', 71, 15);
+            const first = read();
+            fire(child, 'lostpointercapture', 71, 15);
+            fire(svg, 'pointermove', 71, 55);
+            const second = read();
+            // A second finger may also transfer capture from an SVG child.
+            fire(child, 'pointerdown', 72, -35);
+            fire(child, 'lostpointercapture', 72, -35);
+            fire(svg, 'pointermove', 72, -75);
+            const pinched = read();
+            fire(svg, 'pointerup', 72, -75);
+            fire(svg, 'pointermove', 71, 75);
+            const resumed = read();
+            fire(svg, 'pointercancel', 71, 75);
+            fire(svg, 'pointermove', 71, 95);
+            return {first, second, pinched, resumed, cancelled: read(),
+                dragging: svg.classList.contains('dragging')};
+        }""")
+        self.assertLess(result["second"][0], result["first"][0])
+        self.assertLess(result["pinched"][2], result["second"][2])
+        self.assertLess(result["resumed"][0], result["pinched"][0])
+        self.assertEqual(result["cancelled"], result["resumed"])
+        self.assertFalse(result["dragging"])
+
     def test_iphone_webkit(self):
         self.mobile_smoke("iPhone 13")
 
