@@ -119,9 +119,8 @@ body[data-theme=historical] .brand-stack{
  padding-inline:16px;
  color:#422919;
  background:linear-gradient(95deg,#be8e57,#f1d7a5 8% 92%,#be8e57);
- border:3px double #7e542d;
  border-radius:14px 5px;
- box-shadow:0 2px 5px #2b160b66;
+ box-shadow:inset 0 0 0 1px #7e542d,inset 0 0 0 3px #e0bd83,0 2px 5px #2b160b66;
 }
 body[data-theme=historical]:not(.map-only) header .header-meta button,
 body[data-theme=historical] :is(.zoom-controls button,#creative-tools button,#creative-settings,#live-board){
