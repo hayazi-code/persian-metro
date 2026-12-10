@@ -142,6 +142,8 @@ header{min-height:108px;padding-block:12px}
 #live-board .lb-direction-tabs{display:flex;gap:4px;background:var(--soft,#edf3ef);padding:4px;border-radius:9px;margin:10px 0 4px}
 #live-board .lb-direction-tabs button{flex:1;min-width:0;min-height:40px;padding:6px 8px;background:transparent;border:1px solid transparent;border-radius:7px;font-weight:600;color:var(--ink,#183832)}
 #live-board .lb-nav{margin:8px 0 4px}
+#live-board .lb-map-note{font-size:12px;line-height:1.5;opacity:.8;margin:4px 0}
+#live-board .lb-map-note[hidden]{display:none}
 #live-board .lb-nav[hidden],#live-board #lb-route[hidden]{display:none!important}
 #live-board #lb-route{width:100%;min-height:44px;margin-bottom:6px;font:inherit;color:inherit;background:var(--soft,#edf3ef);border:1px solid var(--edge,#cad9d1);border-radius:8px;padding:5px 9px}
 #live-board .lb-nav-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;direction:rtl}
@@ -164,7 +166,7 @@ header{min-height:108px;padding-block:12px}
 #selected-station-ring[data-anchor=label]{display:none!important}#selected-station-ring[data-confidence=provisional]{border-style:dashed}
 #selected-station-ring[hidden]{display:none!important}
 #live-board .lb-direction-tabs button[aria-pressed=true]{background:var(--panel,#fff);border-color:var(--edge,#cad9d1);box-shadow:0 1px 4px #173d3718;color:var(--ink,#183832)}
-</style><link rel="stylesheet" href="./creative.css?v=6"><script src="./creative.js?v=9" defer></script><link rel="stylesheet" href="./line-explorer.css?v=13"><script src="./line-explorer.js?v=22" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=3" defer></script><script src="./station-catalog.js?v=6" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
+</style><link rel="stylesheet" href="./creative.css?v=6"><script src="./creative.js?v=9" defer></script><link rel="stylesheet" href="./line-explorer.css?v=13"><script src="./line-explorer.js?v=22" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=4" defer></script><script src="./station-catalog.js?v=6" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
 /* Mobile line explorer: isolate the entire map from the dedicated drawer. */
 #mobile-map-info{display:none}
 @media(max-width:700px){
@@ -823,6 +825,14 @@ const lbStatus=$('lb-status'),lbContent=$('lb-content');function closeLive(){boa
 // Horizontal gestures page through a route; vertical scrolling stays native.
 board.querySelector('.lb-head').insertAdjacentHTML('afterend','<nav class="lb-nav" aria-label="پیمایش ایستگاه‌ها" hidden><select id="lb-route" aria-label="خط برای پیمایش ایستگاه‌ها"></select><div class="lb-nav-buttons"><button type="button" id="lb-prev"><span aria-hidden="true">›</span><span><small>ایستگاه پیشین</small><strong></strong></span></button><button type="button" id="lb-next"><span aria-hidden="true">‹</span><span><small>ایستگاه بعدی</small><strong></strong></span></button></div></nav>');
 const lbNav=board.querySelector('.lb-nav'),lbRoute=$('lb-route'),lbPrev=$('lb-prev'),lbNext=$('lb-next');
+lbNav.insertAdjacentHTML('afterend','<p id="lb-map-note" class="lb-map-note" hidden></p>');
+const lbMapNote=$('lb-map-note');
+function updateBoardMapNote(anchor){
+ // The arrival data is independent of the cartographic anchor. Reserve a
+ // quiet inline note for genuinely missing dot/label associations only.
+ lbMapNote.hidden=!!anchor;
+ lbMapNote.textContent=anchor?'':'موقعیت این ایستگاه روی نقشه هنوز ثبت نشده است.';
+}
 const navigationLabel=route=>routeMarks[route]?.match(/aria-label="([^"]+)"/)?.[1]||'خط';
 function boardRoutes(ids){
  return Object.keys(routeMarks).filter(route=>catalog?.navigation(route,ids));
@@ -868,10 +878,10 @@ function navigateBoard(step){
   setActiveRegion(null);
   if(view[2]>local[2])setView(local);
   revealMenuStation();
-  // Provisional source dots use the existing dashed ring; label-only
-  // associations focus the station label without inventing a dot.
-  if(anchor.confidence!=='matched')toast('نقطهٔ دقیق این ایستگاه هنوز تأیید نشده است.');
- }else toast('موقعیت این ایستگاه روی نقشه هنوز ثبت نشده است.');
+  // A provisional dot uses the dashed ring; label-only associations focus
+  // the label. Neither is a failed arrival request or requires a toast.
+ }
+ updateBoardMapNote(anchor);
  return true;
 }
 lbPrev.onclick=()=>navigateBoard(-1);
@@ -948,7 +958,7 @@ function renderLive(cache){
  }
 }
 async function refreshLive(){if(!liveSelected||!liveSelected.ids.length)return;const token=++liveRequest;lbStatus.textContent='دریافت اطلاعات لحظه‌ای…';try{const c=await loadLive();if(token===liveRequest&&!board.hidden)renderLive(c)}catch(e){if(token!==liveRequest)return;lbStatus.textContent='ارتباط با منبع داده برقرار نشد.';lbContent.textContent='اطلاعات لحظه‌ای در دسترس نیست؛ دوباره تلاش کنید.'}}
-function openLive(name,ids,route,preserveDirection=false){clearInterval(liveTimer);liveRequest++;if(!preserveDirection||!['N','S'].includes(liveDirection))liveDirection=null;liveSelected={name,ids};$('lb-name').textContent=name;board.hidden=false;lbContent.replaceChildren();board.scrollTop=0;updateBoardNavigation(route);$('lb-refresh').hidden=!ids.length;if(!ids.length){lbStatus.textContent='شناسهٔ ایستگاه هنوز تأیید نشده است.';lbContent.textContent='برای جلوگیری از نمایش زمان قطارهای ایستگاه دیگر، اطلاعات حرکت فعلاً نمایش داده نمی‌شود.';return}refreshLive();liveTimer=setInterval(()=>{if(!document.hidden)refreshLive()},30000)}
+function openLive(name,ids,route,preserveDirection=false){clearInterval(liveTimer);liveRequest++;if(!preserveDirection||!['N','S'].includes(liveDirection))liveDirection=null;liveSelected={name,ids};$('lb-name').textContent=name;board.hidden=false;lbContent.replaceChildren();board.scrollTop=0;updateBoardNavigation(route);lbMapNote.hidden=true;lbMapNote.textContent='';$('lb-refresh').hidden=!ids.length;if(!ids.length){lbStatus.textContent='شناسهٔ ایستگاه هنوز تأیید نشده است.';lbContent.textContent='برای جلوگیری از نمایش زمان قطارهای ایستگاه دیگر، اطلاعات حرکت فعلاً نمایش داده نمی‌شود.';return}refreshLive();liveTimer=setInterval(()=>{if(!document.hidden)refreshLive()},30000)}
 // Use explicit SVG label-to-GTFS bindings; unmapped labels deliberately fail closed.
 const catalog=window.MetroStationCatalog?window.MetroStationCatalog(map,by):null;
 // Keep the selection marker in stable source-map coordinates, independent of moving labels.

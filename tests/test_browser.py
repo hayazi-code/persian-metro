@@ -485,6 +485,8 @@ class MapBrowserTests(unittest.TestCase):
         expect(ring).to_have_attribute("data-anchor", "stop")
         expect(ring).to_have_attribute("data-confidence", "provisional")
         expect(ring).to_have_css("border-top-style", "dashed")
+        expect(page.locator("#map-toast")).to_be_hidden()
+        expect(page.locator("#lb-map-note")).to_be_hidden()
         dot = page.locator("#map #circle11196").bounding_box()
         indicator = ring.bounding_box()
         for axis, extent in (("x", "width"), ("y", "height")):
@@ -544,6 +546,27 @@ class MapBrowserTests(unittest.TestCase):
         swipe(-90, 4)
         expect(title).to_have_text(first_name)
         expect(page.locator("#lb-prev")).to_be_disabled()
+
+    def test_grand_concourse_navigation_uses_verified_route_dots_without_toast(self):
+        # Both regular services traverse 138 St but their source glyphs
+        # are offset. The selected service determines the correct ring.
+        for route, before, glyph in (("4", "415", "circle9492"),
+                                      ("5", "222", "circle9494")):
+            page = self.open_map(station="416", route_id=route)
+            self.select(page, route)
+            page.locator(f'.line-explorer-stops button[data-station-id="{before}"]').click()
+            page.locator("#lb-next").click()
+            expect(page.locator("#lb-name")).to_contain_text("۱۳۸")
+            expect(page.locator("#lb-route")).to_have_value(route)
+            page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
+            self.assert_ring_at(page, glyph)
+            expect(page.locator("#map-toast")).to_be_hidden()
+            expect(page.locator("#lb-map-note")).to_be_hidden()
+            page.locator("#lb-next").click()
+            expect(page.locator("#lb-name")).to_contain_text("۱۲۵")
+            page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
+            self.assert_ring_at(page, "circle10004")
+            expect(page.locator("#map-toast")).to_be_hidden()
 
     def test_empty_feed_is_not_an_outage(self):
         page = self.open_map(feed_mode="empty")
