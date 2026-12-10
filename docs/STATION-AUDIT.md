@@ -53,8 +53,10 @@ Candidate review reused the verifier's Chromium SVG coordinate extraction, Persi
 To reproduce a compact diagnostic for the ambiguous Far Rockaway labels:
 
 ```sh
+git show 97f3f8e:station-dot-crosswalk.js > before-citywide.js
 python scripts/verify_stations.py A gtfs_subway.zip --axis polyline2680 \
-  --segment H06 H11 --sheet rockaway.html --sheet-stops H06 H08 H10
+  --segment H06 H11 --track-limit 1.5 --crosswalk before-citywide.js \
+  --sheet rockaway.html --sheet-stops H06 H08 H10
 ```
 
 ## Unresolved records
