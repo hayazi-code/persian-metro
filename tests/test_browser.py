@@ -2,6 +2,7 @@
 
 Run from repository root: python -m unittest discover -s tests -v
 """
+import json
 import re
 import threading
 import time
@@ -133,7 +134,10 @@ class MapBrowserTests(unittest.TestCase):
         cls.addClassCleanup(cls.server.shutdown)
         cls.addClassCleanup(cls.pw.stop)
 
-    def open_map(self, device=None, engine="chromium", feed_mode="fixture", station="239", route_id="2"):
+    def open_map(
+        self, device=None, engine="chromium", feed_mode="fixture",
+        station="239", route_id="2", provisional_station=None,
+    ):
         browser = getattr(self.pw, engine).launch()
         self.addCleanup(browser.close)
         context = browser.new_context(
@@ -150,7 +154,16 @@ class MapBrowserTests(unittest.TestCase):
         def intercept(route):
             url = route.request.url
             parsed = urlparse(url)
-            if url.startswith(self.origin + "/"):
+            if provisional_station and url.startswith(self.origin + "/station-dot-crosswalk.js?"):
+                source = (ROOT / "station-dot-crosswalk.js").read_text()
+                header, data = source.split("window.MetroStationDotCrosswalk=", 1)
+                crosswalk = json.loads(data.strip().removesuffix(";"))
+                del crosswalk[provisional_station]["anchors"]
+                route.fulfill(
+                    content_type="text/javascript",
+                    body=header + "window.MetroStationDotCrosswalk=" + json.dumps(crosswalk) + ";",
+                )
+            elif url.startswith(self.origin + "/"):
                 route.continue_()
             elif parsed.hostname == "api-endpoint.mta.info":
                 if feed_mode == "offline":
@@ -502,7 +515,7 @@ class MapBrowserTests(unittest.TestCase):
         expect(page.locator(".lb-row")).to_have_count(4)
 
     def test_paging_to_an_unverified_station_keeps_the_provisional_ring(self):
-        page = self.open_map(station="239", route_id="2")
+        page = self.open_map(station="239", route_id="2", provisional_station="238")
         self.open_franklin(page)
         page.locator("#lb-prev").click()
         expect(page.locator('.line-explorer-stops button[data-station-id="238"]')).to_have_attribute(
@@ -519,6 +532,64 @@ class MapBrowserTests(unittest.TestCase):
         indicator = ring.bounding_box()
         for axis, extent in (("x", "width"), ("y", "height")):
             self.assertAlmostEqual(dot[axis] + dot[extent] / 2, indicator[axis] + indicator[extent] / 2, delta=1)
+
+    def test_confirmed_station_centers_belong_to_one_parent(self):
+        page = self.open_map()
+        collisions = page.locator("#map").evaluate("""map => {
+            const inverse = map.getScreenCTM().inverse();
+            const points = [];
+            for (const [parent, entry] of Object.entries(window.MetroStationDotCrosswalk)) {
+                if (!entry.anchors?.default) throw new Error('Missing default glyph for ' + parent);
+                for (const glyph of new Set(Object.values(entry.anchors))) {
+                    const node = map.getElementById(glyph);
+                    const box = node.getBBox();
+                    const point = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2)
+                        .matrixTransform(inverse.multiply(node.getScreenCTM()));
+                    points.push({parent, glyph, x: point.x, y: point.y});
+                }
+            }
+            return points.flatMap((p, i) => points.slice(i + 1)
+                .filter(q => p.parent !== q.parent && Math.hypot(p.x - q.x, p.y - q.y) <= 0.25)
+                .map(q => [p.parent, p.glyph, q.parent, q.glyph]));
+        }""")
+        self.assertEqual(collisions, [])
+
+    def test_broadway_transfer_menus_and_dots_match_the_route_platform(self):
+        for route, glyph in (("N", "path12044"), ("Q", "path43626"), ("R", "circle12046")):
+            with self.subTest(route=route):
+                page = self.open_map(station="R16", route_id=route)
+                self.select(page, route)
+                button = page.locator('.line-explorer-stops button[data-station-id="R16"]')
+                name = button.inner_text()
+                button.click()
+                expect(page.locator(".lb-row")).to_have_count(4)
+                self.assert_ring_at(page, glyph)
+                page.locator(".lb-close").click()
+                page.locator(f"#map #{glyph}").click()
+                expect(page.locator("#lb-name")).to_have_text(name)
+                expect(page.locator("#lb-route")).to_have_value(route)
+                expect(page.locator(".lb-row")).to_have_count(4)
+                self.assert_ring_at(page, glyph)
+
+    def test_iphone_brighton_swipe_and_tap_use_the_painted_local_glyph(self):
+        page = self.open_map(device="iPhone 13", engine="webkit", station="D30", route_id="Q")
+        self.select(page, "Q")
+        stops = page.locator(".line-explorer-stops")
+        cortelyou = stops.locator('button[data-station-id="D30"]').inner_text()
+        stops.locator('button[data-station-id="D29"]').click()
+        self.assert_ring_at(page, "circle11744")
+        self.swipe_board(page.locator("#lb-name"), 90, 4)
+        expect(page.locator("#lb-name")).to_have_text(cortelyou)
+        expect(page.locator("#lb-route")).to_have_value("Q")
+        expect(page.locator(".lb-row")).to_have_count(4)
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        self.assert_ring_at(page, "circle11664")
+        page.locator(".lb-close").click()
+        dot = page.locator("#map #circle11664").bounding_box()
+        page.touchscreen.tap(dot["x"] + dot["width"] / 2, dot["y"] + dot["height"] / 2)
+        expect(page.locator("#lb-name")).to_have_text(cortelyou)
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle11664")
 
     def test_lexington_station_menu_and_map_taps_use_the_correct_platform(self):
         for route, stop, glyph in (

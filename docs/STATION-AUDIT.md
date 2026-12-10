@@ -22,14 +22,51 @@ Issue [#3](https://github.com/hayazi-code/persian-metro/issues/3) covers the sta
 
 DeKalb appears on scheduled D/N variations in the later feed. The regular D/N bridge tracks on this map bypass its platform. The 5 retains its main Dyre Avenue pattern. The nine Nereid branch stops reported by today's daytime inventory belong to the map's separate peak pattern. The later inventory also lists E at 75 Av and Briarwood. The catalog retains the map-era express menu pattern pending dated schedule confirmation at those two stops.
 
+## Citywide glyph review
+
+The latest review starts from `97f3f8e` and confirms the remaining 211 catalog parents. The audit reports **495/495 parents and 755/755 route entries** across all 24 services. The route-entry statistic counts by parent. The glyph review separately compares each service's effective glyph with its route track, including at stations whose parent was already confirmed.
+
+| Review group | Newly confirmed parents | Cumulative coverage |
+| --- | ---: | ---: |
+| Broadway–Seventh Avenue express and branches (2/3) | 33 | 317/495 |
+| Eighth Avenue, Rockaways and shuttles (A/C/E/S) | 60 | 377/495 |
+| Sixth Avenue and Queens Boulevard (B/D/F/M) | 75 | 452/495 |
+| Broadway, Astoria, Sea Beach and Brighton (N/Q/R/W) | 43 | 495/495 |
+
+Candidate review reused the verifier's Chromium SVG coordinate extraction, Persian label origins and ordered track projections. The route focus path IDs in `line-explorer.js` distinguish the source tracks and their shared portions. Candidate ranking uses distance to the relevant track and label, excludes glyph centers owned by other confirmed parents, and treats duplicates at one coordinate as a single point. For multiple close matches, compare adjacent verified glyphs and the ordered GTFS stop sequence. Exact GTFS trip matches in either direction cover 22 catalog services. A and S need separate runs because their catalog menus comprise multiple branches or shuttles.
+
+| Selected GTFS evidence | Contiguous catalog ranges | Matching trips |
+| --- | --- | ---: |
+| 2 and 3 | Full route, respectively | 712 / 631 |
+| A | `A02–A65`, `H02–H11`, `H12–H15` | 325 / 462 / 10 |
+| C and E | Full route, respectively | 534 / 257 |
+| S | `901–902`, `S01–D26`, `H04–H15` | 1190 / 714 / 480 |
+| B, D, F and M | Full route, respectively | 132 / 520 / 237 / 230 |
+| N, Q, R and W | Full route, respectively | 186 / 733 / 577 / 187 |
+
+- The 2/3 share express glyphs at six Manhattan stops where the 1 uses a parallel local glyph. White Plains Road and the New Lots branch required order checks at Gun Hill, Pelham Parkway and Pennsylvania Avenue, where the nearest label-to-glyph match could jump a station.
+- On Eighth Avenue, A and C diverge at the local/express platform pairs, and C and E share their respective local glyphs. The A/C and G use different glyphs for the same Hoyt–Schermerhorn parent. At Jay St, A/C share one glyph and F uses the parallel glyph. E and the Sixth Avenue services use separate Queens Boulevard and 53rd Street glyphs where shown.
+- The Far Rockaway projection contains six successive glyphs from `circle9406` to `circle9412`. Matching the six consecutive GTFS stops in order resolves the overlapping candidate lists for Beach 67 through Beach 25. The Rockaway Park A and S glyphs form parallel sets. At Aqueduct, the downstream `circle10446` matches the North Conduit Av label and its order before Howard Beach.
+- Concourse local and express tracks are distinct on the source. At 155 St, the prior B/D assignments were reversed relative to `polyline2672` and the D track. Broadway and Brighton likewise separate the N, Q, and R/W Manhattan tracks and the B/Q Brighton platform pairs. N and Q share the bridge Canal St glyph, while R/W use the Broadway-local glyph for the separate catalog parent.
+- Browser hit testing found overpainted source glyphs at identical centers. Confirmed anchors at those coordinates now use the top-painted ID, with earlier IDs retained as candidates. There are no confirmed centers shared by different catalog parents within 0.25 SVG units.
+
+To reproduce a compact diagnostic for the ambiguous Far Rockaway labels:
+
+```sh
+git show 97f3f8e:station-dot-crosswalk.js > before-citywide.js
+python scripts/verify_stations.py A gtfs_subway.zip --axis polyline2680 \
+  --segment H06 H11 --track-limit 1.5 --crosswalk before-citywide.js \
+  --sheet rockaway.html --sheet-stops H06 H08 H10
+```
+
 ## Unresolved records
 
-211 catalog parents still have candidate-only associations. Follow-up review confirmed 149 St–Grand Concourse (415), 138 St–Grand Concourse (416), and 125 St–Lexington Av (621) against the source station labels, ordered glyph pairs and the 4/5/6 path geometry. The 4 at 149 St uses circle12016; at 138 St the 4 and 5 use circle9492 and circle9494 respectively; at 125 St the shared 4/5 track uses circle10004 and the 6 uses circle10006. That follow-up brought coverage to 188/495. The [Line 7 pilot](LINE-7-VERIFICATION.md) confirmed 22 more local glyphs, bringing coverage to 210/495 parents and 302/755 route entries under the audit’s parent-based counting rule. The [Lines 4, 5 and 6 review](LINES-4-5-6-VERIFICATION.md) confirmed 74 more parents, bringing coverage to 284/495 parents (57.4%) and 408/755 route entries. Unresolved parents remain available through labels and menus. A provisional ring is dashed, and its glyph requires confirmation before it can open a board directly. The MTA inventory additionally includes `H01` Aqueduct Racetrack, a northbound-only stop in the official schedule. No distinct source label and glyph pairing was verified for it, so it remains outside the catalog. The existing `H02` record represents Aqueduct–North Conduit Av.
+There are **no candidate-only catalog parents**. The official inventory also includes `H01`, Aqueduct Racetrack, a northbound-only scheduled stop. The source has an upstream dot at `circle12134` in the expected track order, but a distinct Persian station label was not verified. H01 remains outside the 495-parent catalog. `H02` represents Aqueduct–North Conduit Av.
 
-To list every unresolved parent with its official name, SVG label and candidates, run the audit with local copies of the two official inputs.
+Run the official audit with the checked MTA inputs to regenerate the unresolved list:
 
 ```sh
 python scripts/audit_stations.py stations.csv gtfs_subway.zip --unresolved unresolved.csv
 ```
 
-For a baseline run, export `station-catalog.js` and `station-dot-crosswalk.js` from `6332dd4` and pass their paths with `--catalog` and `--crosswalk`. The audit reports route differences for date review and fails on invalid parents, duplicate route entries, invalid source references, labels shared across unrelated complexes or multiple parents claiming one confirmed glyph.
+For comparison against the start of the citywide review, export the crosswalk from `97f3f8e` and pass it with `--crosswalk`. The audit reports map-era service differences and fails on invalid parents, duplicate route entries, invalid source references, labels shared across unrelated complexes or multiple parents claiming one confirmed glyph.
