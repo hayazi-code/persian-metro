@@ -1,4 +1,5 @@
 """No network calls to the real audience services in deterministic tests."""
+import re
 import unittest
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -19,10 +20,16 @@ class AudienceTests(unittest.TestCase):
                     context = browser.new_context()
                     page = context.new_page()
                     requested = []
-                    source = SOURCE
-                    if configured:
-                        source = source.replace('feedbackUrl: ""', f'feedbackUrl: "{FORM}"')
-                        source = source.replace('analyticsSiteToken: ""', f'analyticsSiteToken: "{TOKEN}"')
+                    # Replace public production configuration in both cases;
+                    # fixtures must never reach the real feedback or analytics services.
+                    fixture_form = FORM if configured else ""
+                    fixture_token = TOKEN if configured else ""
+                    source, count = re.subn(
+                        r'const config = Object\.freeze\(\{feedbackUrl: "[^"]*", analyticsSiteToken: "[^"]*"\}\);',
+                        lambda _: f'const config = Object.freeze({{feedbackUrl: "{fixture_form}", analyticsSiteToken: "{fixture_token}"}});',
+                        SOURCE,
+                    )
+                    self.assertEqual(count, 1)
                     def serve(route):
                         url = route.request.url
                         if url == URL:
