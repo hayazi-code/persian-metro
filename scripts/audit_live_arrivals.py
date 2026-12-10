@@ -96,9 +96,10 @@ def run_engine(engine):
         for borough, route, stop in SAMPLES:
             sample = {"borough": borough, "route": route, "parent": stop, "directions": []}
             try:
-                if page.locator("#live-board").is_visible():
-                    page.locator(".lb-close").click()
-                if page.locator("#toggle").get_attribute("aria-expanded") != "true":
+                # Fresh navigation resets the route-detail panel and board state.
+                page.reload(wait_until="domcontentloaded", timeout=60000)
+                expect(page.locator("#map")).to_be_visible(timeout=60000)
+                if not page.locator(f'#lines button[data-line="{route}"]').is_visible():
                     page.locator("#toggle").click()
                 page.locator(f'#lines button[data-line="{route}"]').click()
                 station = page.locator(f'.line-explorer-stops button[data-station-id="{stop}"]')
@@ -113,7 +114,8 @@ def run_engine(engine):
                     tab.click()
                     count = page.locator(".lb-row").count()
                     sample["directions"].append({"label": tab.inner_text(), "count": count})
-                sample["ok"] = bool(sample["directions"]) and all(d["count"] <= 4 for d in sample["directions"])
+                sample["ok"] = ("زمان داده‌ها:" in sample["status"] and bool(sample["directions"])
+                                and all(d["count"] <= 4 for d in sample["directions"]))
             except Exception as error:
                 sample.update(ok=False, error=str(error))
             report["stations"].append(sample)
