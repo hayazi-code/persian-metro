@@ -510,6 +510,16 @@ class MapBrowserTests(unittest.TestCase):
         page.keyboard.press("ArrowRight")
         expect(page.locator(".lb-row")).to_have_count(4)
 
+    def swipe_board(self, title, dx, dy):
+        title.evaluate("""(n, [dx, dy]) => {
+            const b = n.getBoundingClientRect(), x = b.left + b.width/2, y = b.top + b.height/2;
+            const init = {pointerId: 7, pointerType: 'touch', isPrimary: true,
+                          button: 0, bubbles: true, cancelable: true};
+            n.dispatchEvent(new PointerEvent('pointerdown', {...init,clientX:x,clientY:y}));
+            n.dispatchEvent(new PointerEvent('pointermove', {...init,clientX:x+dx,clientY:y+dy}));
+            n.dispatchEvent(new PointerEvent('pointerup', {...init,clientX:x+dx,clientY:y+dy}));
+        }""", [dx, dy])
+
     def test_iphone_station_board_swipe_staten_island(self):
         page = self.open_map(device="iPhone 13", engine="webkit")
         self.select(page, "SI")
@@ -521,29 +531,20 @@ class MapBrowserTests(unittest.TestCase):
         expect(page.locator("#lb-name")).to_have_text(first_name)
         expect(page.locator("#lb-prev")).to_be_disabled()
         title = page.locator("#lb-name")
-        def swipe(dx, dy):
-            title.evaluate("""(n, [dx, dy]) => {
-                const b = n.getBoundingClientRect(), x = b.left + b.width/2, y = b.top + b.height/2;
-                const init = {pointerId: 7, pointerType: 'touch', isPrimary: true,
-                              button: 0, bubbles: true, cancelable: true};
-                n.dispatchEvent(new PointerEvent('pointerdown', {...init,clientX:x,clientY:y}));
-                n.dispatchEvent(new PointerEvent('pointermove', {...init,clientX:x+dx,clientY:y+dy}));
-                n.dispatchEvent(new PointerEvent('pointerup', {...init,clientX:x+dx,clientY:y+dy}));
-            }""", [dx, dy])
-        swipe(3, 80)
+        self.swipe_board(title, 3, 80)
         expect(title).to_have_text(first_name)
-        swipe(90, 4)
+        self.swipe_board(title, 90, 4)
         expect(title).to_have_text(next_name)
         page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
         self.assert_ring_at(page, "circle10984")
         ring = page.locator("#selected-station-ring").bounding_box()
         board = page.locator("#live-board").bounding_box()
         self.assertLessEqual(ring["y"] + ring["height"], board["y"] + 1)
-        swipe(-90, 4)
+        self.swipe_board(title, -90, 4)
         expect(title).to_have_text(first_name)
         page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
         self.assert_ring_at(page, "circle11494")
-        swipe(-90, 4)
+        self.swipe_board(title, -90, 4)
         expect(title).to_have_text(first_name)
         expect(page.locator("#lb-prev")).to_be_disabled()
 
@@ -567,6 +568,55 @@ class MapBrowserTests(unittest.TestCase):
             page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
             self.assert_ring_at(page, "circle10004")
             expect(page.locator("#map-toast")).to_be_hidden()
+
+    def test_line_7_transfer_dot_opens_the_local_gtfs_parent(self):
+        page = self.open_map(station="723", route_id="7")
+        self.select(page, "7")
+        page.locator('.line-explorer-stops button[data-station-id="723"]').click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle11992")
+
+        page.locator(".lb-close").click()
+        page.locator("#map #circle11992").click()
+        expect(page.locator(".lb-row")).to_have_count(4)
+        expect(page.locator("#lb-route")).to_have_value("7")
+        self.assert_ring_at(page, "circle11992")
+
+    def test_iphone_line_7_swipe_visits_each_verified_glyph_in_order(self):
+        page = self.open_map(device="iPhone 13", engine="webkit",
+                             station="712", route_id="7")
+        self.select(page, "7")
+        expected = [
+            ("726", "circle15455"), ("725", "circle12036"), ("724", "circle9502"),
+            ("723", "circle11992"), ("721", "circle9948"), ("720", "circle10514"),
+            ("719", "circle9680"), ("718", "circle11508"), ("716", "circle9524"),
+            ("715", "circle9544"), ("714", "circle9540"), ("713", "circle9548"),
+            ("712", "circle9530"), ("711", "circle9552"), ("710", "circle9424"),
+            ("709", "circle9560"), ("708", "circle9562"), ("707", "circle9536"),
+            ("706", "circle9564"), ("705", "circle11622"), ("702", "circle9558"),
+            ("701", "circle9570"),
+        ]
+        stops = page.locator(".line-explorer-stops button[data-station-id]")
+        self.assertEqual(stops.evaluate_all("nodes => nodes.map(n => n.dataset.stationId)"),
+                         [stop for stop, _ in expected])
+        stops.first.click()
+        title = page.locator("#lb-name")
+        expect(page.locator("#lb-prev")).to_be_disabled()
+        for index, (stop, glyph) in enumerate(expected):
+            with self.subTest(stop=stop):
+                if index:
+                    self.swipe_board(title, 90, 4)
+                    expect(stops.nth(index)).to_have_attribute("aria-current", "true")
+                expect(title).to_have_text(stops.nth(index).text_content())
+                expect(page.locator("#lb-route")).to_have_value("7")
+                page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
+                self.assert_ring_at(page, glyph)
+                if stop == "712":
+                    expect(page.locator(".lb-row")).to_have_count(4)
+        expect(page.locator("#lb-next")).to_be_disabled()
+        self.swipe_board(title, -90, 4)
+        expect(stops.nth(20)).to_have_attribute("aria-current", "true")
+        expect(title).to_have_text(stops.nth(20).text_content())
 
     def test_empty_feed_is_not_an_outage(self):
         page = self.open_map(feed_mode="empty")
