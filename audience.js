@@ -2,7 +2,7 @@
    Never put a response sheet URL, API token, credentials, or private data here. */
 (() => {
   "use strict";
-  const config = Object.freeze({feedbackUrl: "", analyticsSiteToken: ""});
+  const config = Object.freeze({feedbackUrl: "https://docs.google.com/forms/d/e/1FAIpQLScAa49Q1wiiyat6GW2B4q6LgH6wosc7k3gJrh9b-X54F5UEHA/viewform", analyticsSiteToken: ""});
   const consentKey = "metro-anonymous-analytics-v1";
   const validFeedback = value => {
     try {
