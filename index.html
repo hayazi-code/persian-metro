@@ -160,7 +160,7 @@ header{min-height:108px;padding-block:12px}
 #selected-station-ring[data-anchor=label]{display:none!important}#selected-station-ring[data-confidence=provisional]{border-style:dashed}
 #selected-station-ring[hidden]{display:none!important}
 #live-board .lb-direction-tabs button[aria-pressed=true]{background:var(--panel,#fff);border-color:var(--edge,#cad9d1);box-shadow:0 1px 4px #173d3718;color:var(--ink,#183832)}
-</style><link rel="stylesheet" href="./creative.css?v=8"><script src="./creative.js?v=9" defer></script><script src="./audience.js?v=3" defer></script><link rel="stylesheet" href="./line-explorer.css?v=14"><script src="./line-explorer.js?v=22" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=5" defer></script><script src="./station-catalog.js?v=6" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
+</style><link rel="stylesheet" href="./creative.css?v=9"><script src="./creative.js?v=9" defer></script><script src="./audience.js?v=3" defer></script><link rel="stylesheet" href="./line-explorer.css?v=14"><script src="./line-explorer.js?v=22" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=5" defer></script><script src="./station-catalog.js?v=6" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
 @media(prefers-reduced-motion:no-preference){
  body.sidebar-open:not(.map-only):not([data-motion=off]) #sidebar{animation:drawer-enter 150ms ease-out}
  @keyframes drawer-enter{from{opacity:.6;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -484,9 +484,12 @@ function fitParkLabel(g,spec){
 function installParkLabels(){
  // Apply ink to existing park outlines without adding geographic boundaries.
  map.querySelector('defs').insertAdjacentHTML('beforeend',`
-  <pattern id="historical-park-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
-   <rect width="7" height="7"/>
-   <path d="M3.5 0V7" fill="none" stroke-width="1.5"/>
+  <pattern id="historical-park-engraving" width="82" height="63" patternUnits="userSpaceOnUse">
+   <rect width="82" height="63"/>
+   <path d="M5 29h25m-19-3 3-15 4 6 3-13 7 22zM20 26v6
+    M43 42q-3-6 3-9-1-6 4-7 4-1 6 5 7 1 6 8-4 5-19 3zM53 39v10m-10 0h19
+    M61 15h13m-11-3 5-8 4 8h-9zM68 12v4M11 51h14m42 4h9" fill="none"
+    stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
   </pattern>`);
  const layer=document.createElementNS('http://www.w3.org/2000/svg','g');
  layer.id='park-labels';layer.setAttribute('pointer-events','none');map.append(layer);
