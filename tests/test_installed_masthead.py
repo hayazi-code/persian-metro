@@ -18,9 +18,7 @@ class InstalledMastheadTests(unittest.TestCase):
         origin = f"http://127.0.0.1:{server.server_port}/"
         with sync_playwright() as pw:
             browser = pw.webkit.launch()
-            self.addCleanup(browser.close)
             page = browser.new_page(**pw.devices["iPhone 13"])
-            self.addCleanup(page.close)
             page.add_init_script("Object.defineProperty(navigator, 'standalone', {value:true, configurable:true})")
             page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin) else r.abort())
             page.goto(origin, wait_until="domcontentloaded")
