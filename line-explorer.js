@@ -281,6 +281,11 @@ window.MetroLineExplorer=function(ctx){
   let d=Infinity;for(const v of hitIndex)if(precise&&ids.includes(v.node.id))d=Math.min(d,distanceTo(v,x,y));
   return d;
  }
- return {handleTap,distanceToRoute,activeRoute:()=>active};
+ function markEntry(id,route){
+  if(active!==route)return;
+  selectedEntry=id;
+  for(const b of details.querySelectorAll('button[data-station-id]'))b.setAttribute('aria-current',String(b.dataset.stationId===id));
+ }
+ return {handleTap,distanceToRoute,activeRoute:()=>active,markEntry,focusRoute:id=>{if(active!==id)activate(id)}};
 
 };

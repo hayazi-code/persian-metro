@@ -141,6 +141,17 @@ header{min-height:108px;padding-block:12px}
 @media(max-width:700px){#live-board{top:auto;bottom:0;inset-inline:0;width:100%;max-height:min(62%,520px);border-radius:18px 18px 0 0;padding:16px 16px calc(12px + env(safe-area-inset-bottom));}#live-board h2{font-size:22px}}
 #live-board .lb-direction-tabs{display:flex;gap:4px;background:var(--soft,#edf3ef);padding:4px;border-radius:9px;margin:10px 0 4px}
 #live-board .lb-direction-tabs button{flex:1;min-width:0;min-height:40px;padding:6px 8px;background:transparent;border:1px solid transparent;border-radius:7px;font-weight:600;color:var(--ink,#183832)}
+#live-board .lb-nav{margin:8px 0 4px}
+#live-board .lb-nav[hidden],#live-board #lb-route[hidden]{display:none!important}
+#live-board #lb-route{width:100%;min-height:44px;margin-bottom:6px;font:inherit;color:inherit;background:var(--soft,#edf3ef);border:1px solid var(--edge,#cad9d1);border-radius:8px;padding:5px 9px}
+#live-board .lb-nav-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;direction:rtl}
+#live-board .lb-nav-buttons button{display:flex;align-items:center;gap:7px;text-align:right;min-width:0;min-height:44px;padding:6px 9px;background:var(--soft,#edf3ef);color:inherit;border:1px solid var(--edge,#cad9d1);border-radius:8px;font:inherit}
+#live-board .lb-nav-buttons button:disabled{opacity:.48;cursor:default}
+#live-board .lb-nav-buttons button>span:first-child{font-size:22px;flex:none;line-height:1}
+#live-board .lb-nav-buttons button>span:last-child{min-width:0;flex:1}
+#live-board .lb-nav-buttons small{display:block;font-size:11px;font-weight:400;line-height:1.35}
+#live-board .lb-nav-buttons strong{display:block;font-size:13px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#live-board .lb-nav-buttons #lb-next{flex-direction:row-reverse;text-align:left}
 #live-board .eyebrow{font-size:13px;color:inherit}
 #live-board .lb-destination{font-size:16px;font-weight:600;line-height:1.65;overflow-wrap:anywhere}
 #live-board .lb-direction-tabs button,#live-board #lb-refresh{font-size:16px;min-height:44px}
@@ -153,7 +164,7 @@ header{min-height:108px;padding-block:12px}
 #selected-station-ring[data-anchor=label]{display:none!important}#selected-station-ring[data-confidence=provisional]{border-style:dashed}
 #selected-station-ring[hidden]{display:none!important}
 #live-board .lb-direction-tabs button[aria-pressed=true]{background:var(--panel,#fff);border-color:var(--edge,#cad9d1);box-shadow:0 1px 4px #173d3718;color:var(--ink,#183832)}
-</style><link rel="stylesheet" href="./creative.css?v=6"><script src="./creative.js?v=9" defer></script><link rel="stylesheet" href="./line-explorer.css?v=13"><script src="./line-explorer.js?v=21" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=3" defer></script><script src="./station-catalog.js?v=5" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
+</style><link rel="stylesheet" href="./creative.css?v=6"><script src="./creative.js?v=9" defer></script><link rel="stylesheet" href="./line-explorer.css?v=13"><script src="./line-explorer.js?v=22" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=3" defer></script><script src="./station-catalog.js?v=6" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
 /* Mobile line explorer: isolate the entire map from the dedicated drawer. */
 #mobile-map-info{display:none}
 @media(max-width:700px){
@@ -808,7 +819,101 @@ async function fetchLiveFeed(suffix){
 }
 async function loadLive(){if(liveCache&&Date.now()-liveCache.fetched<25000)return liveCache;if(livePending)return livePending;livePending=(async()=>{const results=await Promise.allSettled(liveFeeds.map(fetchLiveFeed));const good=results.filter(x=>x.status==='fulfilled').map(x=>x.value);const failed=results.filter(x=>x.status==='rejected').map(x=>String(x.reason));if(failed.length)console.warn('Metro live feed diagnostics',failed);if(!good.length)throw Error('feed');return liveCache={fetched:Date.now(),stamp:Math.min(...good.map(x=>x.stamp)),rows:good.flatMap(x=>x.rows),count:good.length,keys:good.map(x=>x.key)}})();try{return await livePending}finally{livePending=null}}
 const board=document.createElement('section');board.id='live-board';board.hidden=true;board.setAttribute('aria-label','تابلوی حرکت قطارها');board.innerHTML='<div class="lb-head"><div><div class="eyebrow">چهار قطار بعدی</div><h2 id="lb-name"></h2></div><button type="button" class="lb-close" aria-label="بستن تابلو">×</button></div><div class="lb-meta" role="status" id="lb-status"></div><div id="lb-content"></div><button type="button" id="lb-refresh">به‌روزرسانی</button><p class="lb-small">زمان‌ها پیش‌بینی‌شده‌اند و ممکن است تغییر کنند. منبع: سازمان حمل‌ونقل نیویورک</p>';vp.appendChild(board);
-const lbStatus=$('lb-status'),lbContent=$('lb-content');function closeLive(){board.hidden=true;liveSelected=null;liveRequest++;clearInterval(liveTimer)}board.querySelector('.lb-close').onclick=closeLive;$('lb-refresh').onclick=()=>{liveCache=null;refreshLive()};board.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeLive()}});
+const lbStatus=$('lb-status'),lbContent=$('lb-content');function closeLive(){board.hidden=true;liveSelected=null;boardSwipe=null;liveRequest++;clearInterval(liveTimer)}board.querySelector('.lb-close').onclick=closeLive;$('lb-refresh').onclick=()=>{liveCache=null;refreshLive()};board.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeLive()}});
+// Horizontal gestures page through a route; vertical scrolling stays native.
+board.querySelector('.lb-head').insertAdjacentHTML('afterend','<nav class="lb-nav" aria-label="پیمایش ایستگاه‌ها" hidden><select id="lb-route" aria-label="خط برای پیمایش ایستگاه‌ها"></select><div class="lb-nav-buttons"><button type="button" id="lb-prev"><span aria-hidden="true">›</span><span><small>ایستگاه پیشین</small><strong></strong></span></button><button type="button" id="lb-next"><span aria-hidden="true">‹</span><span><small>ایستگاه بعدی</small><strong></strong></span></button></div></nav>');
+const lbNav=board.querySelector('.lb-nav'),lbRoute=$('lb-route'),lbPrev=$('lb-prev'),lbNext=$('lb-next');
+const navigationLabel=route=>routeMarks[route]?.match(/aria-label="([^"]+)"/)?.[1]||'خط';
+function boardRoutes(ids){
+ return Object.keys(routeMarks).filter(route=>catalog?.navigation(route,ids));
+}
+function updateBoardNavigation(preferred){
+ const choices=boardRoutes(liveSelected.ids);
+ const route=choices.includes(preferred)?preferred:choices.length===1?choices[0]:null;
+ liveSelected.route=route;
+ const entry=route?catalog.navigation(route,liveSelected.ids):null;
+ lbNav.hidden=!choices.length;
+ lbRoute.hidden=choices.length<2;
+ lbRoute.replaceChildren();
+ if(!route){const option=document.createElement('option');option.value='';option.textContent='خط را انتخاب کنید';option.disabled=true;lbRoute.append(option)}
+ for(const id of choices){const option=document.createElement('option');option.value=id;option.textContent=navigationLabel(id);lbRoute.append(option)}
+ lbRoute.value=route||'';
+ for(const [button,item,label] of [[lbPrev,entry?.previous,'ایستگاه پیشین'],[lbNext,entry?.next,'ایستگاه بعدی']]){
+  button.disabled=!item;
+  button.querySelector('strong').textContent=item?.name||(route?'—':'خط را انتخاب کنید');
+  button.setAttribute('aria-label',item?label+'، '+item.name:label+' در دسترس نیست');
+ }
+}
+lbRoute.addEventListener('change',()=>{
+ if(board.hidden||!liveSelected||!boardRoutes(liveSelected.ids).includes(lbRoute.value))return;
+ const route=lbRoute.value;
+ lineExplorer?.focusRoute(route);
+ updateBoardNavigation(route);
+ const current=catalog.navigation(route,liveSelected.ids);
+ if(current)lineExplorer?.markEntry(current.id,route);
+});
+function navigateBoard(step){
+ if(board.hidden||!liveSelected?.route)return false;
+ const route=liveSelected.route,current=catalog.navigation(route,liveSelected.ids);
+ const entry=step>0?current?.next:current?.previous;
+ if(!entry)return false;
+ if(by[entry.id])originalSelect(entry.id,false);
+ const anchor=markStation(entry.id,entry.node,entry.name,route);
+ // Never move the selection ring to a provisional dot during paging.
+ if(anchor?.confidence!=='matched'){stationAnchor=null;paintStationRing()}
+ openLive(entry.name,[entry.id],route,true);
+ lineExplorer?.markEntry(entry.id,route);
+ if(anchor?.confidence==='matched')revealMenuStation();
+ else toast('نقطهٔ دقیق این ایستگاه هنوز تأیید نشده است.');
+ return true;
+}
+lbPrev.onclick=()=>navigateBoard(-1);
+lbNext.onclick=()=>navigateBoard(1);
+board.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('select,input,textarea'))return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault();e.stopPropagation();navigateBoard(e.key==='ArrowLeft'?1:-1);
+ }
+});
+let boardSwipe=null,ignoreBoardClick=false;
+const swipeSurface=e=>!e.target.closest('button,select,input,textarea,a');
+board.addEventListener('pointerdown',e=>{
+ ignoreBoardClick=false;
+ if(boardSwipe){boardSwipe=null;return}
+ if(!e.isPrimary||e.button!==0||!swipeSurface(e))return;
+ boardSwipe={id:e.pointerId,x:e.clientX,y:e.clientY,axis:null};
+});
+board.addEventListener('pointermove',e=>{
+ const g=boardSwipe;if(!g||g.id!==e.pointerId)return;
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;
+ if(!g.axis&&Math.hypot(dx,dy)>10){
+  if(Math.abs(dx)>Math.abs(dy)*1.35){g.axis='x';try{board.setPointerCapture(e.pointerId)}catch(_){}}
+  else g.axis='y';
+ }
+});
+board.addEventListener('pointerup',e=>{
+ const g=boardSwipe;if(!g||g.id!==e.pointerId)return;boardSwipe=null;
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;
+ if(g.axis!=='y'&&Math.abs(dx)>=48&&Math.abs(dx)>Math.abs(dy)*1.35){
+  ignoreBoardClick=true;
+  if(e.cancelable)e.preventDefault();
+  navigateBoard(dx>0?1:-1);
+ }
+});
+for(const type of ['pointercancel','lostpointercapture'])board.addEventListener(type,e=>{if(boardSwipe?.id===e.pointerId)boardSwipe=null});
+board.addEventListener('click',e=>{if(ignoreBoardClick&&e.detail!==0){ignoreBoardClick=false;e.preventDefault();e.stopImmediatePropagation()}},true);
+let boardWheelTime=-Infinity,boardWheelTotal=0,boardWheelUsed=false;
+board.addEventListener('wheel',e=>{
+ if(e.ctrlKey||e.metaKey||!liveSelected?.route||!swipeSurface(e))return;
+ const dx=e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX;
+ if(!dx||(!e.shiftKey&&Math.abs(dx)<=Math.abs(e.deltaY)*1.35))return;
+ if(e.cancelable)e.preventDefault();
+ if(e.timeStamp-boardWheelTime>240){boardWheelTotal=0;boardWheelUsed=false}
+ boardWheelTime=e.timeStamp;
+ if(boardWheelUsed)return;
+ boardWheelTotal+=dx*(e.deltaMode===1?16:e.deltaMode===2?board.clientWidth:1);
+ if(Math.abs(boardWheelTotal)>=48){boardWheelUsed=true;navigateBoard(boardWheelTotal<0?1:-1)}
+},{passive:false});
 const timeText=t=>t?new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/New_York'}).format(new Date(t*1000)):'نامشخص';
 const minText=t=>t-Date.now()/1000<60?'تا یک دقیقه':fa(Math.ceil((t-Date.now()/1000)/60))+' دقیقه';
 let liveDirection=null;
@@ -836,7 +941,7 @@ function renderLive(cache){
  }
 }
 async function refreshLive(){if(!liveSelected||!liveSelected.ids.length)return;const token=++liveRequest;lbStatus.textContent='دریافت اطلاعات لحظه‌ای…';try{const c=await loadLive();if(token===liveRequest&&!board.hidden)renderLive(c)}catch(e){if(token!==liveRequest)return;lbStatus.textContent='ارتباط با منبع داده برقرار نشد.';lbContent.textContent='اطلاعات لحظه‌ای در دسترس نیست؛ دوباره تلاش کنید.'}}
-function openLive(name,ids){clearInterval(liveTimer);liveRequest++;liveDirection=null;liveSelected={name,ids};$('lb-name').textContent=name;board.hidden=false;lbContent.replaceChildren();$('lb-refresh').hidden=!ids.length;if(!ids.length){lbStatus.textContent='شناسهٔ ایستگاه هنوز تأیید نشده است.';lbContent.textContent='برای جلوگیری از نمایش زمان قطارهای ایستگاه دیگر، اطلاعات حرکت فعلاً نمایش داده نمی‌شود.';return}refreshLive();liveTimer=setInterval(()=>{if(!document.hidden)refreshLive()},30000)}
+function openLive(name,ids,route,preserveDirection=false){clearInterval(liveTimer);liveRequest++;if(!preserveDirection||!['N','S'].includes(liveDirection))liveDirection=null;liveSelected={name,ids};$('lb-name').textContent=name;board.hidden=false;lbContent.replaceChildren();board.scrollTop=0;updateBoardNavigation(route);$('lb-refresh').hidden=!ids.length;if(!ids.length){lbStatus.textContent='شناسهٔ ایستگاه هنوز تأیید نشده است.';lbContent.textContent='برای جلوگیری از نمایش زمان قطارهای ایستگاه دیگر، اطلاعات حرکت فعلاً نمایش داده نمی‌شود.';return}refreshLive();liveTimer=setInterval(()=>{if(!document.hidden)refreshLive()},30000)}
 // Use explicit SVG label-to-GTFS bindings; unmapped labels deliberately fail closed.
 const catalog=window.MetroStationCatalog?window.MetroStationCatalog(map,by):null;
 // Keep the selection marker in stable source-map coordinates, independent of moving labels.
@@ -906,7 +1011,7 @@ function revealMenuStation(){
 const originalSelect=select;
 select=function(id,focus,route){
  originalSelect(id,focus);
- if(by[id]){markStation(id,null,by[id].name,route);openLive(by[id].name,[id])}
+ if(by[id]){markStation(id,null,by[id].name,route);openLive(by[id].name,[id],route)}
 };
 function openMapStation(g,clickedDot,chosenId){
  const ids=catalog?.idsFor(g)||[],route=lineExplorer?.activeRoute?.();
@@ -915,7 +1020,7 @@ function openMapStation(g,clickedDot,chosenId){
  const name=((chosenId&&catalog?.labels.get(chosenId)?.name)||g.getAttribute('aria-label')||'ایستگاه').replace(/کالج/g,'دانشگاه');
  if(by[id])originalSelect(id,false);
  markStation(id,g,name,route,clickedDot);
- openLive(name,chosenId?[chosenId]:ids);
+ openLive(name,chosenId?[chosenId]:ids,route);
  // Keep the indicator visible if the board would cover the tapped station.
  requestAnimationFrame(()=>{if(!stationRing||stationRing.hidden)return;const q=stationRing.getBoundingClientRect(),p=board.getBoundingClientRect();if(q.right>p.left&&q.left<p.right&&q.bottom>p.top&&q.top<p.bottom)revealMenuStation()});
 }
@@ -938,7 +1043,7 @@ stationDotClick=e=>{
 };
 for(const g of map.querySelectorAll('g[data-kind="station"],g[data-kind="major"]')){if(g.dataset.stop)continue;g.setAttribute('role','button');g.setAttribute('tabindex','0');g.addEventListener('click',e=>{if(suppress&&e.detail!==0)return;openMapStation(g)});g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();openMapStation(g)}})}
 if(window.MetroMapExport)window.MetroMapExport({map,vp,relayout:scheduleLabelLayout,notice:toast,withView:(box,fn)=>{const previous=view.slice(),previousBand=labelBand;try{labelBand=null;setView(box);layoutMapLabels();return fn()}finally{labelBand=previousBand;setView(previous);layoutMapLabels()}}});
-if(window.MetroLineExplorer)lineExplorer=window.MetroLineExplorer({map,vp,routeMarks,routes,by,catalog,openEntry:(entry,route)=>{if(by[entry.id]){select(entry.id,true,route)}else{const anchor=markStation(entry.id,entry.node,entry.name,route);if(anchor){region(anchor.x-240,anchor.y-240,480,480,entry.name);if(anchor.kind!=='stop')toast('نقطهٔ دقیق این ایستگاه هنوز تأیید نشده است.')}else toast('موقعیت این ایستگاه روی نقشه هنوز ثبت نشده است.');openLive(entry.name,[entry.id])}if(mobile.matches)sidebar(false);revealMenuStation()},select:(id,f)=>select(id,f),center,showLines:()=>sidebar(true),hideSidebar:()=>sidebar(false),relayout:scheduleLabelLayout,notice:toast,fa});
+if(window.MetroLineExplorer)lineExplorer=window.MetroLineExplorer({map,vp,routeMarks,routes,by,catalog,openEntry:(entry,route)=>{if(by[entry.id]){select(entry.id,true,route)}else{const anchor=markStation(entry.id,entry.node,entry.name,route);if(anchor){region(anchor.x-240,anchor.y-240,480,480,entry.name);if(anchor.kind!=='stop')toast('نقطهٔ دقیق این ایستگاه هنوز تأیید نشده است.')}else toast('موقعیت این ایستگاه روی نقشه هنوز ثبت نشده است.');openLive(entry.name,[entry.id],route)}if(mobile.matches)sidebar(false);revealMenuStation()},select:(id,f)=>select(id,f),center,showLines:()=>sidebar(true),hideSidebar:()=>sidebar(false),relayout:scheduleLabelLayout,notice:toast,fa});
 if(window.MetroCreative)window.MetroCreative({map,vp,data,relayout:scheduleLabelLayout,centerOn:s=>region(s.x-220,s.y-220,440,440,'پیرامون ایستگاه نزدیک')});
 loadNeighborhoodFont();
 })();</script></body></html>
