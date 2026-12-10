@@ -1,6 +1,5 @@
 /* Creative presentation layer; original map artwork remains untouched. */
 body{--panel:#fffaf0;--soft:#f4eddf;--accent:#a67b37;--edge:#d9c9a9;--mapfilter:none}
-body[data-theme=historical]{--green:#654531;--gold:#d9b779;--ink:#533a29;--muted:#715742;--panel:#f5e8cc;--soft:#e8d7b5;--edge:#bba27b;--accent:#895b32;--mapfilter:sepia(.32) saturate(.83)}
 body[data-theme=classic]{--green:#153d37;--gold:#d6bd86;--ink:#183832;--muted:#536c60;--mapfilter:sepia(.09)}
 body[data-theme=sleek]{--green:#172b32;--gold:#8ce1cc;--ink:#edf4f2;--muted:#b4ccc7;--panel:#22373e;--soft:#30474e;--edge:#526970;--accent:#83dbca;--mapfilter:brightness(.82) saturate(1.14)}
 body[data-theme=modern]{--green:#086e76;--gold:#bde5dd;--ink:#17454b;--muted:#4e7074;--panel:#f8ffff;--soft:#e3f2f1;--edge:#bedbd9;--accent:#087e83;--mapfilter:none}
@@ -16,7 +15,6 @@ body[data-theme=sleek] :is(input,select){background:var(--soft);color:var(--ink)
 body[data-theme=minimal] header,body[data-theme=minimal] .header-meta button,body[data-theme=minimal] .sub{color:#263632}
 body[data-theme=minimal] .logo{color:#263632}
 body[data-theme] #map{filter:var(--mapfilter)}
-body[data-theme=historical] header{border-bottom:4px double var(--gold)}
 body[data-theme=classic] header{background-image:linear-gradient(105deg,transparent 65%,#ffffff09),repeating-linear-gradient(45deg,transparent 0 24px,#d6bd8608 25px 26px)}
 body[data-theme=modern] :is(button,.notice){border-radius:12px}
 body[data-theme=sleek] :is(button,.notice){border-radius:10px}
@@ -46,7 +44,13 @@ body.map-only :is(#creative-tools,#creative-settings,#creative-location-status){
 @media (max-width:700px), (max-width:950px) and (max-height:500px) and (pointer:coarse){#creative-settings{top:auto;bottom:0;inset-inline:0;width:100%;max-height:85%;border-radius:18px 18px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}#creative-tools{right:10px}#creative-label{width:110px}}
 
 /* Edition II: distinct art direction, with source SVG geometry and route badges unchanged. */
-body[data-theme=historical]{--green:#624229;--gold:#e7c28a;--panel:#f4e5c8;--soft:#e9d5b0;--edge:#a98555;--mapfilter:none;--water:#bac6bf;--land:#f1e0bb;--park:#bdc59a;--mapink:#59412e}
+body[data-theme=historical]{
+ --green:#624229;--gold:#efd6a5;--ink:#392a1f;--muted:#695446;
+ --panel:#fbf3e2;--soft:#efe3cb;--edge:#9a7f62;--accent:#8a5835;
+ --land:#faf0da;--water:#b9ccd2;--park:#d7ddba;--mapink:#392d24;
+ --neighborhood-ink:#605737;
+}
+
 body[data-theme=classic]{--green:#153d37;--panel:#fff7e5;--soft:#f4e7ca;--edge:#c6a56b;--mapfilter:none;--water:#b9d6db;--land:#fff6df;--park:#c4d9a5;--mapink:#23483e}
 body[data-theme=sleek]{--green:#0c1734;--gold:#8bd9f7;--panel:#101f3a;--soft:#1b3153;--edge:#395779;--accent:#89e9ff;--mapfilter:none;--water:#0b142c;--land:#172b47;--park:#213e46;--mapink:#e3eefb}
 body[data-theme=modern]{--green:#007b89;--gold:#f2ffff;--panel:#f6ffff;--soft:#e0f5f3;--edge:#b0d8d8;--mapfilter:none;--water:#a9e2eb;--land:#f8fbf5;--park:#bbdfb5;--mapink:#22535a}
@@ -66,10 +70,6 @@ body[data-theme=sleek] #map :is(.st21,.st26){stroke:#37ce84!important}
 body[data-theme=sleek] #map :is(.st4,.st15){stroke:#fa6370!important}
 body[data-theme=sleek] #map .st10,body[data-theme=sleek] #map .st27{stroke:#e57adf!important}
 body[data-theme=sleek] #map .st20{stroke:#aeb7cb!important}
-body[data-theme=historical] :is(aside,.toolbar,#creative-settings){background-image:repeating-linear-gradient(3deg,#896b3510 0 1px,transparent 1px 5px),radial-gradient(ellipse at 45% 30%,#fff5dc 0%,transparent 80%);}
-body[data-theme=historical] :is(button,.notice,#creative-settings,#live-board){border-radius:3px;box-shadow:inset 0 0 0 2px #ad82401c}
-body[data-theme=historical] header{background:linear-gradient(100deg,#452b1c,#8c6340);border-bottom:5px double #e7c28a}
-body[data-theme=historical] .viewport::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 40px #7d51252b;background:repeating-linear-gradient(0deg,transparent 0 5px,#895f2910 6px,transparent 7px)}
 body[data-theme=classic] header{border-bottom:5px double #d9b66e;background-color:#123e37;background-image:radial-gradient(ellipse at 20% 50%,#2b6255,transparent 60%)}
 body[data-theme=classic] :is(.toolbar,.side-top){border-bottom:3px double #c6a56b}
 body[data-theme=classic] :is(.notice,#creative-settings,#live-board){border:3px double #c6a56b;border-radius:14px}
@@ -106,4 +106,61 @@ body[data-theme] #creative-marker-choices{display:block}
  body:not(.map-only) #creative-tools{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
  body:not(.map-only) #creative-location-status{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
  body:not(.map-only) #creative-settings{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+}
+
+/* Historic edition: paper, engraved park fills and the printed map frame. */
+body[data-theme=historical] header{
+ background:var(--green);
+ border-bottom:5px double var(--gold);
+}
+body[data-theme=historical] header .brand{font-family:"Noto Nastaliq Urdu",Estedad,serif}
+body[data-theme=historical] .brand-stack{position:relative;padding-inline:10px}
+body[data-theme=historical] .brand-stack::before{
+ content:"";
+ position:absolute;
+ inset:0;
+ border:3px double #efd6a59c;
+ pointer-events:none;
+}
+body[data-theme=historical]:not(.map-only) header .header-meta button{
+ border-radius:5px;
+}
+body[data-theme=historical] :is(.zoom-controls button,#creative-tools button,#creative-settings,#live-board){
+ border-radius:5px;
+}
+body[data-theme=historical] .viewport::after{
+ content:"";
+ position:absolute;
+ inset:0;
+ z-index:1;
+ pointer-events:none;
+ border:5px double #6a513988;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)' opacity='.055'/%3E%3C/svg%3E");
+}
+body[data-theme=historical] #map :is(#rect22,#polyline44,#polygon28,#polygon26).st39{
+ fill:url(#historical-park-hatch) var(--park)!important;
+ stroke:#b4bd97!important;
+}
+#historical-park-hatch rect{fill:var(--park)}
+#historical-park-hatch path{stroke:#65704e;stroke-opacity:.25}
+body[data-theme=historical] #park-labels text{fill:#465138}
+body[data-theme=historical] #map [data-display-font="nastaliq-regular"] path{
+ fill:#69553d!important;
+}
+body[data-theme=historical] #map .station-paper-dot{
+ fill:var(--land)!important;
+ stroke:var(--mapink);
+ stroke-width:.85;
+}
+/* Temper high-contrast track colors; preserve the full source ink on selection. */
+body[data-theme=historical] #map :is(.st3,.st16):not(.line-lit){stroke:#183e94}
+body[data-theme=historical] #map .st4:not(.line-lit){stroke:#d32243}
+body[data-theme=historical] #map .st15:not(.line-lit){stroke:#df3e39}
+body[data-theme=historical] #map :is(.st21,.st26):not(.line-lit){stroke:#14873f}
+body[data-theme=historical] #map :is(.st10,.st27):not(.line-lit){stroke:#a4449d}
+
+@media (max-width:700px), (max-width:950px) and (max-height:500px) and (pointer:coarse){
+ body[data-theme=historical] .brand-stack{padding-inline:0}
+ body[data-theme=historical] .brand-stack::before{content:none}
+ body[data-theme=historical] .viewport::after{border:0}
 }
