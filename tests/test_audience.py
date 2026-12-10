@@ -12,7 +12,7 @@ TOKEN = "a" * 32
 
 
 class AudienceTests(unittest.TestCase):
-    def test_unconfigured_and_opt_in(self):
+    def test_unconfigured_and_default_opt_out(self):
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
             for configured in (False, True):
@@ -42,20 +42,32 @@ class AudienceTests(unittest.TestCase):
                         else:
                             route.abort()
                     page.route("**/*", serve)
-                    page.goto(URL)
+                    if configured:
+                        with page.expect_request("https://static.cloudflareinsights.com/beacon.min.js"):
+                            page.goto(URL)
+                    else:
+                        page.goto(URL)
                     if not configured:
                         expect(page.locator("#metro-audience")).to_have_count(0)
                     else:
                         expect(page.locator("#metro-feedback-link")).to_have_attribute("href", FORM)
-                        expect(page.locator("#metro-analytics-consent")).not_to_be_checked()
-                        expect(page.locator("#metro-analytics-beacon")).to_have_count(0)
-                        with page.expect_request("https://static.cloudflareinsights.com/beacon.min.js"):
-                            page.locator("#metro-analytics-consent").check()
+                        expect(page.locator("#metro-analytics-consent")).to_be_checked()
                         expect(page.locator("#metro-analytics-beacon")).to_have_count(1)
                         with page.expect_navigation():
                             page.locator("#metro-analytics-consent").uncheck()
                         expect(page.locator("#metro-analytics-beacon")).to_have_count(0)
                         expect(page.locator("#metro-analytics-consent")).not_to_be_checked()
+                        page.reload()
+                        expect(page.locator("#metro-analytics-beacon")).to_have_count(0)
                         self.assertEqual(len(requested), 1)
+                        with page.expect_request("https://static.cloudflareinsights.com/beacon.min.js"):
+                            page.locator("#metro-analytics-consent").check()
+                        expect(page.locator("#metro-analytics-beacon")).to_have_count(1)
+                        self.assertEqual(len(requested), 2)
+                        for signal, value in (("globalPrivacyControl", True), ("doNotTrack", "1")):
+                            page.add_init_script(f"Object.defineProperty(navigator, {signal!r}, {{get: () => {str(value).lower() if isinstance(value, bool) else repr(value)}}})")
+                            page.reload()
+                            expect(page.locator("#metro-analytics-consent")).to_be_disabled()
+                            expect(page.locator("#metro-analytics-beacon")).to_have_count(0)
                     context.close()
             browser.close()
