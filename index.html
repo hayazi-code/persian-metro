@@ -160,7 +160,7 @@ header{min-height:108px;padding-block:12px}
 #selected-station-ring[data-anchor=label]{display:none!important}#selected-station-ring[data-confidence=provisional]{border-style:dashed}
 #selected-station-ring[hidden]{display:none!important}
 #live-board .lb-direction-tabs button[aria-pressed=true]{background:var(--panel,#fff);border-color:var(--edge,#cad9d1);box-shadow:0 1px 4px #173d3718;color:var(--ink,#183832)}
-</style><link rel="stylesheet" href="./creative.css?v=7"><script src="./creative.js?v=9" defer></script><script src="./audience.js?v=3" defer></script><link rel="stylesheet" href="./line-explorer.css?v=14"><script src="./line-explorer.js?v=22" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=5" defer></script><script src="./station-catalog.js?v=6" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
+</style><link rel="stylesheet" href="./creative.css?v=8"><script src="./creative.js?v=9" defer></script><script src="./audience.js?v=3" defer></script><link rel="stylesheet" href="./line-explorer.css?v=14"><script src="./line-explorer.js?v=22" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=5" defer></script><script src="./station-catalog.js?v=6" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
 @media(prefers-reduced-motion:no-preference){
  body.sidebar-open:not(.map-only):not([data-motion=off]) #sidebar{animation:drawer-enter 150ms ease-out}
  @keyframes drawer-enter{from{opacity:.6;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -287,7 +287,6 @@ html.metro-installed body:not(.map-only) header{position:relative;isolation:isol
 html.metro-installed body[data-theme=minimal]:not(.map-only)::before{background:linear-gradient(to bottom,var(--installed-status) var(--masthead-safe-top),var(--installed-masthead) var(--masthead-safe-top))}
 /* Geographic context: restrained Naskh lettering in all five map themes. */
 body{--neighborhood-ink:#62776b}
-body[data-theme=historical]{--neighborhood-ink:#79664d}
 body[data-theme=classic]{--neighborhood-ink:#5f7868}
 body[data-theme=sleek]{--neighborhood-ink:#98b4cb}
 body[data-theme=modern]{--neighborhood-ink:#567b7d}
@@ -483,6 +482,12 @@ function fitParkLabel(g,spec){
  return false;
 }
 function installParkLabels(){
+ // Apply ink to existing park outlines without adding geographic boundaries.
+ map.querySelector('defs').insertAdjacentHTML('beforeend',`
+  <pattern id="historical-park-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+   <rect width="7" height="7"/>
+   <path d="M3.5 0V7" fill="none" stroke-width="1.5"/>
+  </pattern>`);
  const layer=document.createElementNS('http://www.w3.org/2000/svg','g');
  layer.id='park-labels';layer.setAttribute('pointer-events','none');map.append(layer);
  const prospect=Array.from(map.querySelectorAll('#persianLabels > g.fa-label:not([data-kind])')).find(g=>Array.from(g.querySelectorAll('g[aria-label]')).map(n=>n.getAttribute('aria-label')).join(' ')==='پارک پراسپکت');
@@ -631,15 +636,16 @@ function layoutMapLabels(){
     actualScale>=step**(labelBand+1)*hysteresis)labelBand=band;
  const anchor=stationAnchor;
  const route=lineExplorer?.activeRoute?.();
+ const historical=document.body.dataset.theme==='historical';
  if(lastLabelLayout&&(lastLabelLayout.anchor!==anchor||lastLabelLayout.route!==route||
-    lastLabelLayout.selected!==selected))labelLayouts.clear();
+    lastLabelLayout.selected!==selected||lastLabelLayout.historical!==historical))labelLayouts.clear();
  if(lastLabelLayout?.band===labelBand&&lastLabelLayout.anchor===anchor&&
-    lastLabelLayout.route===route&&lastLabelLayout.selected===selected)return;
- lastLabelLayout={band:labelBand,anchor,route,selected};
+    lastLabelLayout.route===route&&lastLabelLayout.selected===selected&&lastLabelLayout.historical===historical)return;
+ lastLabelLayout={band:labelBand,anchor,route,selected,historical};
  map.classList.toggle('adaptive-overview',step**(labelBand+.5)<.48);
  let placements=labelLayouts.get(labelBand);
  if(!placements){
-  placements=placeMapLabels(labelBand,anchor,route);
+  placements=placeMapLabels(labelBand,anchor,route,historical);
   // Keep adjacent zoom levels warm during repeated wheel and pinch gestures.
   if(labelLayouts.size>=12)labelLayouts.delete(labelLayouts.keys().next().value);
   labelLayouts.set(labelBand,placements);
@@ -650,7 +656,7 @@ function layoutMapLabels(){
   labelVisibility(item,!!placement);
  }
 }
-function placeMapLabels(band,anchor,route){
+function placeMapLabels(band,anchor,route,historical){
  const placements=new Map();
  const reveal=labelBandStep**(band+.5);
  // On small full-city views, fit compact hub lettering while still
@@ -703,7 +709,8 @@ function placeMapLabels(band,anchor,route){
   const cap=core||compactBackup?6.5:kind==='major'?3.2:kind==='station'?1.6:airport?3:1;
   const zoomScale=target?Math.max(1,Math.min(cap,target/naturalHeight)):1;
   if(isStation&&!selectedLabel&&naturalHeight*zoomScale<4.4)continue;
-  const s=edit[2]*zoomScale;
+  const neighborhoodScale=historical&&kind==='neighborhood'?1.15:1;
+  const s=edit[2]*zoomScale*neighborhoodScale;
   const icon=labelScene.airportBoxes.get(airportTransferIcons[item.el.id]);
   const iconClearance=icon?icon.r+Math.max(2.5,3/scale):-Infinity;
   const original=moveBox(box,edit[0],edit[1],s);
@@ -1154,6 +1161,11 @@ const dotOwners=new Map();
 for(const [id,e] of Object.entries(window.MetroStationDotCrosswalk||{})){
  const g=map.getElementById(e.label);
  if(!g)continue;
+ // Preserve colored platform and transfer symbols; style plain dots only.
+ for(const key of e.dots){
+  const dot=map.getElementById(key);
+  if(dot?.matches('.st61,.st46,.st52'))dot.classList.add('station-paper-dot');
+ }
  for(const key of new Set(Object.values(e.anchors||{}))){
   const owners=dotOwners.get(key)||[];
   owners.push({id,g});dotOwners.set(key,owners);
