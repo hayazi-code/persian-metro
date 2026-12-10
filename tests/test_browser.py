@@ -477,20 +477,11 @@ class MapBrowserTests(unittest.TestCase):
         following.click()
         expect(page.locator("#lb-name")).to_have_text(next_name)
         expect(stops.locator('button[data-station-id="241"]')).to_have_attribute("aria-current", "true")
-        # Swipe paging must retain the same source-dot selection as the
-        # station menu, even when the crosswalk is still provisional.
+        # President St now has a confirmed Line 2 platform distinct from Line 5.
         page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
-        ring = page.locator("#selected-station-ring")
-        expect(ring).to_be_visible()
-        expect(ring).to_have_attribute("data-anchor", "stop")
-        expect(ring).to_have_attribute("data-confidence", "provisional")
-        expect(ring).to_have_css("border-top-style", "dashed")
+        self.assert_ring_at(page, "circle11204")
         expect(page.locator("#map-toast")).to_be_hidden()
         expect(page.locator("#lb-map-note")).to_be_hidden()
-        dot = page.locator("#map #circle11196").bounding_box()
-        indicator = ring.bounding_box()
-        for axis, extent in (("x", "width"), ("y", "height")):
-            self.assertAlmostEqual(dot[axis] + dot[extent] / 2, indicator[axis] + indicator[extent] / 2, delta=1)
         expect(page.locator(".lb-note")).to_contain_text("پیش‌بینی حرکت قطاری")
         expect(page.locator(".lb-row")).to_have_count(0)
         expect(page.locator(".lb-direction-tabs").get_by_role("button", name="جنوب‌رو")).to_have_attribute("aria-pressed", "true")
@@ -509,6 +500,67 @@ class MapBrowserTests(unittest.TestCase):
         previous.focus()
         page.keyboard.press("ArrowRight")
         expect(page.locator(".lb-row")).to_have_count(4)
+
+    def test_paging_to_an_unverified_station_keeps_the_provisional_ring(self):
+        page = self.open_map(station="239", route_id="2")
+        self.open_franklin(page)
+        page.locator("#lb-prev").click()
+        expect(page.locator('.line-explorer-stops button[data-station-id="238"]')).to_have_attribute(
+            "aria-current", "true"
+        )
+        ring = page.locator("#selected-station-ring")
+        expect(ring).to_be_visible()
+        expect(ring).to_have_attribute("data-anchor", "stop")
+        expect(ring).to_have_attribute("data-confidence", "provisional")
+        expect(ring).to_have_css("border-top-style", "dashed")
+        expect(page.locator("#map-toast")).to_be_hidden()
+        expect(page.locator("#lb-map-note")).to_be_hidden()
+        dot = page.locator("#map #circle11268").bounding_box()
+        indicator = ring.bounding_box()
+        for axis, extent in (("x", "width"), ("y", "height")):
+            self.assertAlmostEqual(dot[axis] + dot[extent] / 2, indicator[axis] + indicator[extent] / 2, delta=1)
+
+    def test_lexington_station_menu_and_map_taps_use_the_correct_platform(self):
+        for route, stop, glyph in (
+            ("4", "631", "circle11986"),
+            ("5", "631", "circle11986"),
+            ("6", "631", "circle11984"),
+            ("6", "603", "path10944"),
+        ):
+            with self.subTest(route=route, stop=stop):
+                page = self.open_map(station=stop, route_id=route)
+                self.select(page, route)
+                button = page.locator(f'.line-explorer-stops button[data-station-id="{stop}"]')
+                name = button.inner_text()
+                button.click()
+                expect(page.locator(".lb-row")).to_have_count(4)
+                self.assert_ring_at(page, glyph)
+                page.locator(".lb-close").click()
+                page.locator(f"#map #{glyph}").click()
+                expect(page.locator("#lb-name")).to_have_text(name)
+                expect(page.locator("#lb-route")).to_have_value(route)
+                expect(page.locator(".lb-row")).to_have_count(4)
+                self.assert_ring_at(page, glyph)
+
+    def test_iphone_line_5_swipe_and_tap_at_president_st(self):
+        page = self.open_map(device="iPhone 13", engine="webkit", station="241", route_id="5")
+        self.select(page, "5")
+        stops = page.locator(".line-explorer-stops")
+        president = stops.locator('button[data-station-id="241"]').inner_text()
+        stops.locator('button[data-station-id="239"]').click()
+        self.assert_ring_at(page, "circle12088")
+        self.swipe_board(page.locator("#lb-name"), 90, 4)
+        expect(page.locator("#lb-name")).to_have_text(president)
+        expect(page.locator("#lb-route")).to_have_value("5")
+        expect(page.locator(".lb-row")).to_have_count(4)
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
+        self.assert_ring_at(page, "circle11212")
+        page.locator(".lb-close").click()
+        dot = page.locator("#map #circle11212").bounding_box()
+        page.touchscreen.tap(dot["x"] + dot["width"] / 2, dot["y"] + dot["height"] / 2)
+        expect(page.locator("#lb-name")).to_have_text(president)
+        expect(page.locator(".lb-row")).to_have_count(4)
+        self.assert_ring_at(page, "circle11212")
 
     def swipe_board(self, title, dx, dy):
         title.evaluate("""(n, [dx, dy]) => {
