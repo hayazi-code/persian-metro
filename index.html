@@ -557,7 +557,7 @@ function buildLabelScene(){
   let box,parent;
   try{box=mapBox(el,rootInverse);parent=rootInverse.multiply(el.parentNode.getCTM())}catch(_){continue}
   if(![box.x,box.y,box.r,box.b].every(Number.isFinite)||box.r<=box.x||box.b<=box.y)continue;
-  const edit=edits[el.id]||(kind==='park'&&name==='پارک پراسپکت'&&el.id!=='park-prospect'?[24,-18,1]:kind==='neighborhood'?[0,0,.8]:[0,0,1]);
+  const edit=edits[el.id]||(kind==='park'&&name==='پارک پراسپکت'&&el.id!=='park-prospect'?[24,-18,1]:[0,0,1]);
   const lineCount=(kind==='station'||kind==='major')?Math.max(1,Array.from(el.children).filter(c=>c.localName==='path'||c.localName==='text').length):1;
   items.push({el,kind,name,box,parent,original:el.getAttribute('transform'),originalVisibility:el.style.visibility,visible:null,lastTransform:null,edit,lineCount:Math.min(3,lineCount),core:kind==='major'&&coreHub.test(name),airport:kind==='airport'&&airportMain.test(name),stop:el.getAttribute('data-stop')});
  }
