@@ -777,7 +777,7 @@ function fit(x,y,w,h){var r=vp.clientWidth/vp.clientHeight;if(!r||!isFinite(r))r
  setView([x+(w-nw)*ax,y+(h-nh)*ay,nw,nh],defer);
  if(activeRegion!==null)setActiveRegion(null);
 }
-const mobile=matchMedia('(max-width:700px)');function sidebar(open){document.body.classList.toggle('sidebar-open',mobile.matches&&open);document.body.classList.toggle('wide',!mobile.matches&&!open);$('toggle').setAttribute('aria-expanded',String(open));vp.closest('.maparea').inert=mobile.matches&&open&&!document.body.classList.contains('map-only');$('toggle-label').textContent=open?(mobile.matches?'نقشه':'بستن فهرست'):(mobile.matches?'خطوط':'خطوط مترو');$('toggle').setAttribute('aria-label',open?(mobile.matches?'بازگشت به نقشه':'بستن فهرست'):'خطوط مترو');requestAnimationFrame(resize)}function sidebarIsOpen(){return mobile.matches?document.body.classList.contains('sidebar-open'):!document.body.classList.contains('wide')}function syncSidebar(){sidebar(!mobile.matches)}let toastTimer;function toast(t){const n=$('map-toast');n.textContent=t;n.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.hidden=true,3500)}function center(){var s=by[selected];region(s.x-300,s.y-260,600,520,s.name)}function select(id,focus){const s=by[id];if(!s)return;selected=id;scheduleLabelLayout();document.querySelectorAll('.hit').forEach(g=>{const on=g.dataset.stop===id;g.classList.toggle('selected',on);g.setAttribute('aria-pressed',String(on))});if(focus)center()}
+const mobile=matchMedia('(max-width:700px)');function sidebar(open){document.body.classList.toggle('sidebar-open',mobile.matches&&open);document.body.classList.toggle('wide',!mobile.matches&&!open);$('toggle').setAttribute('aria-expanded',String(open));vp.closest('.maparea').inert=mobile.matches&&open&&!document.body.classList.contains('map-only');$('toggle-label').textContent=open?(mobile.matches?'نقشه':'بستن فهرست'):(mobile.matches?'خطوط':'خطوط مترو');$('toggle').setAttribute('aria-label',open?(mobile.matches?'بازگشت به نقشه':'بستن فهرست'):'خطوط مترو');requestAnimationFrame(resize)}function sidebarIsOpen(){return mobile.matches?document.body.classList.contains('sidebar-open'):!document.body.classList.contains('wide')}function syncSidebar(){sidebar(!mobile.matches)}let toastTimer;function toast(t){const n=$('map-toast');n.textContent=t;n.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.hidden=true,3500)}function center(){var s=by[selected];if(s)region(s.x-300,s.y-260,600,520,s.name)}function select(id,focus){if(!id)return;selected=id;scheduleLabelLayout();document.querySelectorAll('.hit').forEach(g=>{const on=g.dataset.stop===id;g.classList.toggle('selected',on);g.setAttribute('aria-pressed',String(on))});if(focus)center()}
 $('home').onclick=home;$('plus').onclick=()=>zoom(.75);$('minus').onclick=()=>zoom(1.333);function resize(){var cx=view[0]+view[2]/2,cy=view[1]+view[3]/2,r=vp.clientWidth/vp.clientHeight;if(!r||!isFinite(r))return;var h=view[3],w=h*r;baseW=fit(0,0,2500,2700)[2];if(activeRegion){region(...regionPresets[activeRegion],activeRegion)}else{setView([cx-w/2,cy-h/2,w,h])}};$('toggle').onclick=()=>{const open=!sidebarIsOpen();sidebar(open);if(open&&mobile.matches)requestAnimationFrame(()=>$('lines').querySelector('#line-explorer-details:not([hidden]) button, .route-grid:not([hidden]) button')?.focus({preventScroll:true}))};$('drawer-close').onclick=()=>{sidebar(false);$('toggle').focus()};if(mobile.addEventListener)mobile.addEventListener('change',syncSidebar);else mobile.addListener(syncSidebar);let fallbackFull=false;const fullscreenTheme=document.querySelector('meta[name="theme-color"]');const initialThemeColor=fullscreenTheme.content;function syncFull(){const on=document.fullscreenElement===vp||fallbackFull;document.body.classList.toggle('map-only',on);const root=document.documentElement;root.classList.toggle('metro-map-fullscreen',on);if(on){const water=getComputedStyle(document.body).getPropertyValue('--water').trim()||'#e4edf9';root.style.setProperty('--fullscreen-water',water);fullscreenTheme.content=water}else{root.style.removeProperty('--fullscreen-water');fullscreenTheme.content=initialThemeColor}vp.closest('.maparea').inert=!on&&mobile.matches&&sidebarIsOpen();document.body.classList.toggle('full-fallback',fallbackFull);$('full').setAttribute('aria-pressed',String(on));$('full-label').textContent=on?'خروج از حالت تمام‌صفحه':'تمام‌صفحه';$('full').setAttribute('aria-label',$('full-label').textContent);requestAnimationFrame(()=>{resize();if(on)map.focus({preventScroll:true});else $('full').focus({preventScroll:true})})}async function toggleFull(){if(document.fullscreenElement===vp){await document.exitFullscreen();return}if(fallbackFull){fallbackFull=false;syncFull();return}try{const installed=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;if(!installed&&vp.requestFullscreen){await vp.requestFullscreen();syncFull();return}}catch(e){}fallbackFull=true;syncFull()}$('full').onclick=toggleFull;$('exit-map-only').onclick=toggleFull;document.addEventListener('fullscreenchange',syncFull);window.addEventListener('resize',resize);if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>{if(document.body.classList.contains('map-only'))requestAnimationFrame(resize)});if(window.ResizeObserver){let lastViewportSize='';new ResizeObserver(()=>{const size=vp.clientWidth+'x'+vp.clientHeight;if(size!==lastViewportSize){lastViewportSize=size;if(document.body.classList.contains('map-only'))requestAnimationFrame(resize)}}).observe(vp)};
 const pointers=new Map();let pinch=null,nativeGesture=null;
 function customView(v){setView(v,true);if(activeRegion!==null)setActiveRegion(null)}
@@ -857,14 +857,21 @@ function navigateBoard(step){
  const route=liveSelected.route,current=catalog.navigation(route,liveSelected.ids);
  const entry=step>0?current?.next:current?.previous;
  if(!entry)return false;
- if(by[entry.id])originalSelect(entry.id,false);
+ originalSelect(entry.id,false);
  const anchor=markStation(entry.id,entry.node,entry.name,route);
- // Never move the selection ring to a provisional dot during paging.
- if(anchor?.confidence!=='matched'){stationAnchor=null;paintStationRing()}
  openLive(entry.name,[entry.id],route,true);
  lineExplorer?.markEntry(entry.id,route);
- if(anchor?.confidence==='matched')revealMenuStation();
- else toast('نقطهٔ دقیق این ایستگاه هنوز تأیید نشده است.');
+ if(anchor){
+  // Use the same source-derived map selection as the station list.
+  // Keep an already useful zoom, but zoom in from citywide overviews.
+  const local=fit(anchor.x-240,anchor.y-240,480,480);
+  setActiveRegion(null);
+  if(view[2]>local[2])setView(local);
+  revealMenuStation();
+  // Provisional source dots use the existing dashed ring; label-only
+  // associations focus the station label without inventing a dot.
+  if(anchor.confidence!=='matched')toast('نقطهٔ دقیق این ایستگاه هنوز تأیید نشده است.');
+ }else toast('موقعیت این ایستگاه روی نقشه هنوز ثبت نشده است.');
  return true;
 }
 lbPrev.onclick=()=>navigateBoard(-1);
