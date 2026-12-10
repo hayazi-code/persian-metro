@@ -45,10 +45,10 @@ body.map-only :is(#creative-tools,#creative-settings,#creative-location-status){
 
 /* Edition II: distinct art direction, with source SVG geometry and route badges unchanged. */
 body[data-theme=historical]{
- --green:#624229;--gold:#efd6a5;--ink:#392a1f;--muted:#695446;
- --panel:#fbf3e2;--soft:#efe3cb;--edge:#9a7f62;--accent:#8a5835;
- --land:#faf0da;--water:#b9ccd2;--park:#d7ddba;--mapink:#392d24;
- --neighborhood-ink:#605737;
+ --green:#624229;--gold:#efd3a0;--ink:#342517;--muted:#60472e;
+ --panel:#eed8ab;--soft:#e1c18b;--edge:#9f774a;--accent:#81492b;
+ --land:#efd9a9;--water:#cfb384;--park:#c6bc89;--mapink:#392715;
+ --neighborhood-ink:#5c4628;
 }
 
 body[data-theme=classic]{--green:#153d37;--panel:#fff7e5;--soft:#f4e7ca;--edge:#c6a56b;--mapfilter:none;--water:#b9d6db;--land:#fff6df;--park:#c4d9a5;--mapink:#23483e}
@@ -108,59 +108,96 @@ body[data-theme] #creative-marker-choices{display:block}
  body:not(.map-only) #creative-settings{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 }
 
-/* Historic edition: paper, engraved park fills and the printed map frame. */
+/* Historic edition. Engraving follows the existing schematic geography. */
 body[data-theme=historical] header{
- background:var(--green);
+ background:linear-gradient(100deg,#4b2e1b,var(--green) 50%,#51351f);
  border-bottom:5px double var(--gold);
 }
 body[data-theme=historical] header .brand{font-family:"Noto Nastaliq Urdu",Estedad,serif}
-body[data-theme=historical] .brand-stack{position:relative;padding-inline:10px}
-body[data-theme=historical] .brand-stack::before{
- content:"";
- position:absolute;
- inset:0;
- border:3px double #efd6a59c;
- pointer-events:none;
+body[data-theme=historical] .brand-stack{
+ position:relative;
+ padding-inline:16px;
+ color:#422919;
+ background:linear-gradient(95deg,#be8e57,#f1d7a5 8% 92%,#be8e57);
+ border:3px double #7e542d;
+ border-radius:14px 5px;
+ box-shadow:0 2px 5px #2b160b66;
 }
-body[data-theme=historical]:not(.map-only) header .header-meta button{
- border-radius:5px;
-}
+body[data-theme=historical]:not(.map-only) header .header-meta button,
 body[data-theme=historical] :is(.zoom-controls button,#creative-tools button,#creative-settings,#live-board){
  border-radius:5px;
 }
+body[data-theme=historical] .viewport,
+body[data-theme=historical].map-only .viewport,
+body[data-theme=historical].map-only .viewport:fullscreen{
+ /* Waves stay behind the actual land and extend into the map margins. */
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='146' height='83' viewBox='0 0 146 83'%3E%3Cg fill='none' stroke='%23684f34' stroke-opacity='.25' stroke-width='.75' stroke-linecap='round'%3E%3Cpath d='M8 18q5-4 10 0t10 0t10 0m-17 5q5-3 9 0m52-11q5-4 10 0t10 0m11 43q5-4 10 0t10 0m-27 5q5-3 9 0M37 63q5-4 10 0t10 0t10 0m-15 6q5-3 9 0'/%3E%3C/g%3E%3C/svg%3E");
+}
+body[data-theme=historical] #map .st69{fill:none!important}
 body[data-theme=historical] .viewport::after{
  content:"";
  position:absolute;
  inset:0;
  z-index:1;
  pointer-events:none;
- border:5px double #6a513988;
- background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23grain)' opacity='.055'/%3E%3C/svg%3E");
+ border:25px solid transparent;
+ border-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88' viewBox='0 0 88 88'%3E%3Cg fill='none' stroke='%2356371d' stroke-opacity='.77'%3E%3Crect x='3' y='3' width='82' height='82' stroke-width='2'/%3E%3Crect x='8' y='8' width='72' height='72' stroke-width='1'/%3E%3Cg id='flourish' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M9 32c7-3 10-8 10-14 7 0 12-3 15-9M9 22c5-1 9-5 10-10M22 9c-1 5-5 9-10 10M13 37c12-5 11-14 11-14s9 1 14-11'/%3E%3Cpath d='m16 16 5 1-1 5-5-1z'/%3E%3C/g%3E%3Cuse href='%23flourish' transform='rotate%2890 44 44%29'/%3E%3Cuse href='%23flourish' transform='rotate%28180 44 44%29'/%3E%3Cuse href='%23flourish' transform='rotate%28270 44 44%29'/%3E%3C/g%3E%3C/svg%3E") 36 / 25px stretch;
+ background:
+  var(--atlas-compass,none) 28px 25px / 114px 114px no-repeat,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192'%3E%3Cfilter id='paper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.22' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .25 0 0 0 0 .12 0 0 0 0 .04 0 .40 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23paper%29' opacity='.37'/%3E%3C/svg%3E"),
+  radial-gradient(ellipse at 49% 48%,transparent 52%,#71421f50 100%);
+ background-origin:border-box;
+}
+body[data-theme=historical] .viewport:has(#map.adaptive-overview){
+ --atlas-compass:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='124' height='124' viewBox='0 0 124 124'%3E%3Cg fill='none' stroke='%23533317' stroke-width='1' opacity='.69'%3E%3Ccircle cx='62' cy='62' r='44'/%3E%3Ccircle cx='62' cy='62' r='39' stroke-dasharray='1 2.4'/%3E%3Cpath id='minor' d='M62 62 60 35l2-8 2 8z' fill='%238d5b36' transform='rotate%2845 62 62%29'/%3E%3Cuse href='%23minor' transform='rotate%2890 62 62%29'/%3E%3Cuse href='%23minor' transform='rotate%28180 62 62%29'/%3E%3Cuse href='%23minor' transform='rotate%28270 62 62%29'/%3E%3Cg id='point'%3E%3Cpath d='m62 5 7 50-7 7-7-7z' fill='%23f9e5b3'/%3E%3Cpath d='M62 5v57l-7-7z' fill='%2377502a'/%3E%3C/g%3E%3Cuse href='%23point' transform='rotate%2890 62 62%29'/%3E%3Cuse href='%23point' transform='rotate%28180 62 62%29'/%3E%3Cuse href='%23point' transform='rotate%28270 62 62%29'/%3E%3Ccircle cx='62' cy='62' r='5' fill='%23ecd09a'/%3E%3Ccircle cx='62' cy='62' r='2' fill='%2379522d'/%3E%3C/g%3E%3C/svg%3E");
+}
+body[data-theme=historical] #map > :is(#polyline12,#polyline18,.st40){
+ stroke:#8b663d!important;
+ stroke-width:3;
+ stroke-linejoin:round;
 }
 body[data-theme=historical] #map :is(#rect22,#polyline44,#polygon28,#polygon26).st39{
- fill:url(#historical-park-hatch) var(--park)!important;
- stroke:#b4bd97!important;
+ fill:url(#historical-park-engraving) var(--park)!important;
+ stroke:#9d8b60!important;
+ stroke-width:4;
 }
-#historical-park-hatch rect{fill:var(--park)}
-#historical-park-hatch path{stroke:#65704e;stroke-opacity:.25}
-body[data-theme=historical] #park-labels text{fill:#465138}
+#historical-park-engraving rect{fill:var(--park)}
+#historical-park-engraving path{stroke:#655d38;stroke-opacity:.45}
+body[data-theme=historical] #park-labels text{
+ fill:#443820;
+ paint-order:stroke;
+ stroke:var(--park);
+ stroke-width:2px;
+}
 body[data-theme=historical] #map [data-display-font="nastaliq-regular"] path{
- fill:#69553d!important;
+ fill:#624020!important;
 }
 body[data-theme=historical] #map .station-paper-dot{
- fill:var(--land)!important;
+ fill:#f6e4bb!important;
  stroke:var(--mapink);
  stroke-width:.85;
 }
-/* Temper high-contrast track colors; preserve the full source ink on selection. */
-body[data-theme=historical] #map :is(.st3,.st16):not(.line-lit){stroke:#183e94}
-body[data-theme=historical] #map .st4:not(.line-lit){stroke:#d32243}
-body[data-theme=historical] #map .st15:not(.line-lit){stroke:#df3e39}
-body[data-theme=historical] #map :is(.st21,.st26):not(.line-lit){stroke:#14873f}
-body[data-theme=historical] #map :is(.st10,.st27):not(.line-lit){stroke:#a4449d}
+/* Keep route families distinct in ink and restore the source colors on focus. */
+body[data-theme=historical] #map :is(.st3,.st16):not(.line-lit){stroke:#304a73}
+body[data-theme=historical] #map :is(.st4,.st15):not(.line-lit){stroke:#a93739}
+body[data-theme=historical] #map :is(.st21,.st26):not(.line-lit){stroke:#326548}
+body[data-theme=historical] #map :is(.st10,.st27):not(.line-lit){stroke:#855078}
+body[data-theme=historical] #map :is(.st1,.st23,.st24):not(.line-lit){stroke:#bb5c2a}
+body[data-theme=historical] #map :is(.st6,.st13,.st14):not(.line-lit){stroke:#9e7417}
+body[data-theme=historical] #map .st25:not(.line-lit){stroke:#65783b}
+body[data-theme=historical] #map :is(.st5,.st28):not(.line-lit){stroke:#805a3b}
+body[data-theme=historical] #map :is(.st19,.st29):not(.line-lit){stroke:#39728a}
 
 @media (max-width:700px), (max-width:950px) and (max-height:500px) and (pointer:coarse){
- body[data-theme=historical] .brand-stack{padding-inline:0}
- body[data-theme=historical] .brand-stack::before{content:none}
- body[data-theme=historical] .viewport::after{border:0}
+ body[data-theme=historical] .brand-stack{
+  padding-inline:0;
+  color:inherit;
+  background:none;
+  border:0;
+  box-shadow:none;
+ }
+ body[data-theme=historical] .viewport::after{
+  --atlas-compass:none;
+  border:0;
+ }
 }
