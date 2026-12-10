@@ -18,7 +18,7 @@
   function permitted() {
     try {
       return navigator.globalPrivacyControl !== true && navigator.doNotTrack !== "1" &&
-        localStorage.getItem(consentKey) === "yes";
+        localStorage.getItem(consentKey) !== "no";
     } catch (_) { return false; }
   }
   function enableAnalytics() {
@@ -68,7 +68,7 @@
       label.append(input);
       const note = document.createElement("p");
       note.className = "creative-intro";
-      note.textContent = "با اجازهٔ شما، آمار کلی بازدید و کارایی صفحه از طریق کلادفلر گردآوری می‌شود. موقعیت مکانی دقیق و پاسخ‌های بازخورد به این سامانه فرستاده نمی‌شود. با برداشتن تیک، گردآوری برای بازدیدهای بعدی متوقف می‌شود.";
+      note.textContent = "آمار کلی بازدید و کارایی صفحه به‌طور پیش‌فرض از طریق کلادفلر گردآوری می‌شود. موقعیت مکانی دقیق و پاسخ‌های بازخورد به این سامانه فرستاده نمی‌شود. با برداشتن تیک، گردآوری برای بازدیدهای بعدی متوقف می‌شود. تنظیمات حریم خصوصی مرورگر نیز رعایت می‌شود.";
       input.addEventListener("change", () => {
         try { localStorage.setItem(consentKey, input.checked ? "yes" : "no"); }
         catch (_) { input.checked = false; return; }
