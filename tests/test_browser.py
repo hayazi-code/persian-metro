@@ -248,6 +248,28 @@ class MapBrowserTests(unittest.TestCase):
         self.assertEqual(result["frameWrites"], 1)
         self.assertAlmostEqual(result["ratio"], 0.8728426325, places=6)
 
+    def test_desktop_mouse_drag_and_keyboard_navigation(self):
+        page = self.open_map()
+        page.locator("#plus").click()
+        page.locator("#plus").click()
+        map_view = page.locator("#map")
+        box = map_view.bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        original = map_view.evaluate("map => map.viewBox.baseVal.x")
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 70, y, steps=4)
+        page.mouse.up()
+        page.wait_for_function("x => document.querySelector('#map').viewBox.baseVal.x < x", arg=original)
+        expect(page.locator("#live-board")).to_be_hidden()
+        map_view.focus()
+        moved = map_view.evaluate("map => map.viewBox.baseVal.x")
+        page.keyboard.press("ArrowRight")
+        self.assertGreater(map_view.evaluate("map => map.viewBox.baseVal.x"), moved)
+        width = map_view.evaluate("map => map.viewBox.baseVal.width")
+        page.keyboard.press("+")
+        self.assertLess(map_view.evaluate("map => map.viewBox.baseVal.width"), width)
+
     def test_neighborhood_typography_is_scoped_and_font_failure_is_safe(self):
         page = self.open_map()
         neighborhoods = page.locator('#map g[data-kind="neighborhood"], #map g[data-adaptive-kind="neighborhood"]')
@@ -671,6 +693,51 @@ class MapBrowserTests(unittest.TestCase):
         expect(title).to_have_text(first_name)
         expect(page.locator("#lb-prev")).to_be_disabled()
 
+    def test_iphone_board_swipe_and_map_pan_own_their_pointers(self):
+        page = self.open_map(device="iPhone 13", engine="webkit")
+        self.select(page, "5")
+        stops = page.locator(".line-explorer-stops")
+        first = stops.locator('button[data-station-id="222"]')
+        next_name = stops.locator('button[data-station-id="416"]').inner_text()
+        first.click()
+        title = page.locator("#lb-name")
+        expect(title).to_be_visible()
+        title.evaluate("""title => {
+            const board = title.closest('#live-board');
+            const rect = title.getBoundingClientRect();
+            const x = rect.left, y = rect.top;
+            const send = (target, type, dx) => target.dispatchEvent(new PointerEvent(type, {
+                pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0,
+                bubbles: true, clientX: x + dx, clientY: y
+            }));
+            send(title, 'pointerdown', 0);
+            send(title, 'pointermove', 20);
+            send(title, 'lostpointercapture', 20);
+            send(board, 'pointerup', 90);
+        }""")
+        expect(title).to_have_text(next_name)
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))")
+        self.assert_ring_at(page, "circle9494")
+        changed = page.evaluate("""async () => {
+            const map = document.querySelector('#map');
+            const board = document.querySelector('#live-board');
+            const rect = map.getBoundingClientRect();
+            const endY = board.getBoundingClientRect().top + 20;
+            const x = rect.left + rect.width / 2, y = rect.top + 30;
+            const before = map.getAttribute('viewBox');
+            const send = (target, type, dx, clientY) => target.dispatchEvent(new PointerEvent(type, {
+                pointerId: 8, pointerType: 'touch', isPrimary: true, button: 0,
+                bubbles: true, clientX: x + dx, clientY
+            }));
+            send(map, 'pointerdown', 0, y);
+            send(board, 'pointermove', 70, endY);
+            send(board, 'pointerup', 70, endY);
+            await new Promise(r => requestAnimationFrame(r));
+            return map.getAttribute('viewBox') !== before;
+        }""")
+        self.assertTrue(changed)
+        expect(title).to_have_text(next_name)
+
     def test_grand_concourse_navigation_uses_verified_route_dots_without_toast(self):
         # Both regular services traverse 138 St but their source glyphs
         # are offset. The selected service determines the correct ring.
@@ -772,6 +839,154 @@ class MapBrowserTests(unittest.TestCase):
         self.assertLessEqual(board["x"] + board["width"], viewport["width"] + 1)
         self.assertGreaterEqual(board["y"], -1)
         self.assertLessEqual(board["y"] + board["height"], viewport["height"] + 1)
+
+    def test_iphone_webkit_pan_pinch_and_tap(self):
+        page = self.open_map(device="iPhone 13", engine="webkit")
+        result = page.locator("#map").evaluate("""async map => {
+            const label = map.querySelector('g[data-kind="major"]:not([data-stop])');
+            const child = label.firstElementChild;
+            const rect = map.getBoundingClientRect();
+            const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+            const frame = () => new Promise(requestAnimationFrame);
+            const read = () => map.getAttribute('viewBox').split(' ').map(Number);
+            const fire = (target, type, id, dx, dy = 0) => target.dispatchEvent(
+                new PointerEvent(type, {bubbles: true, pointerType: 'touch',
+                    pointerId: id, clientX: x + dx, clientY: y + dy,
+                    buttons: /up|cancel/.test(type) ? 0 : 1})
+            );
+            const click = () => child.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1}));
+            document.querySelector('#plus').click();
+            document.querySelector('#plus').click();
+            const initial = read();
+            fire(child, 'pointerdown', 71, 0);
+            fire(child, 'pointermove', 71, -4);
+            await frame();
+            const belowThreshold = read();
+            fire(child, 'pointermove', 71, -20);
+            await frame();
+            const first = read();
+            fire(child, 'lostpointercapture', 71, -20);
+            fire(map, 'pointermove', 71, 30);
+            await frame();
+            const second = read();
+
+            fire(child, 'pointerdown', 72, -30);
+            fire(child, 'lostpointercapture', 72, -30);
+            fire(map, 'pointermove', 72, -50, 16);
+            fire(map, 'pointermove', 71, 70, 16);
+            await frame();
+            const pinched = read();
+            const midpoint = [.5 + 10 / rect.width, .5 + 16 / rect.height];
+            const anchor = [second[0] + second[2] / 2, second[1] + second[3] / 2];
+            const after = [
+                pinched[0] + pinched[2] * midpoint[0],
+                pinched[1] + pinched[3] * midpoint[1]
+            ];
+
+            fire(map, 'pointerup', 72, -50, 16);
+            fire(map, 'pointermove', 71, 90, 16);
+            await frame();
+            const resumed = read();
+            fire(map, 'pointercancel', 71, 90, 16);
+            fire(map, 'pointermove', 71, 110, 16);
+            click();
+            click();
+            await frame();
+            return {initial, belowThreshold, first, second, pinched, anchor, after,
+                resumed, cancelled: read(), dragging: map.classList.contains('dragging'),
+                boardHidden: document.querySelector('#live-board').hidden,
+                pickerHidden: document.querySelector('#line-tap-picker').hidden};
+        }""")
+        self.assertEqual(result["initial"], result["belowThreshold"])
+        self.assertGreater(result["first"][0], result["initial"][0])
+        self.assertLess(result["second"][0], result["first"][0])
+        self.assertAlmostEqual(result["pinched"][2], result["second"][2] / 2, places=5)
+        for actual, expected in zip(result["after"], result["anchor"]):
+            self.assertAlmostEqual(actual, expected, places=5)
+        self.assertLess(result["resumed"][0], result["pinched"][0])
+        self.assertEqual(result["cancelled"], result["resumed"])
+        self.assertFalse(result["dragging"])
+        self.assertTrue(result["boardHidden"])
+        self.assertTrue(result["pickerHidden"])
+        page.locator("#home").tap()
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        overview_station = page.locator("#map g:is([data-kind='major'], [data-kind='station']):visible").first
+        overview_station.tap()
+        expect(page.locator("#live-board")).to_be_visible()
+
+    def test_iphone_webkit_tap_near_a_unique_station_dot(self):
+        page = self.open_map(device="iPhone 13", engine="webkit")
+        target = page.locator("#map").evaluate("""async map => {
+            const crosswalk = window.MetroStationDotCrosswalk;
+            const franklin = crosswalk['239'];
+            const center = node => {
+                const {x, y, width, height} = node.getBoundingClientRect();
+                return [x + width / 2, y + height / 2];
+            };
+            const dot = map.getElementById(franklin.anchors.default);
+            // The verified citywide crosswalk adds close neighbors at overview.
+            // Zoom around Franklin Av before looking for an unambiguous touch miss.
+            for (let i = 0; i < 2; i++) {
+                const [clientX, clientY] = center(dot);
+                map.dispatchEvent(new WheelEvent('wheel', {
+                    clientX, clientY, ctrlKey: true, deltaY: -100, cancelable: true
+                }));
+                await new Promise(requestAnimationFrame);
+            }
+            const [cx, cy] = center(dot);
+            const otherDots = Object.entries(crosswalk)
+                .filter(([id]) => id !== '239')
+                .flatMap(([,entry]) => Object.values(entry.anchors || {}))
+                .map(id => map.getElementById(id)).filter(Boolean).map(center);
+            // Find a real miss beside the dot, away from the painted station label
+            // and any competing station dot.
+            for (const [dx, dy] of [[10, 0], [-10, 0], [0, 10], [0, -10], [8, 8], [-8, -8]]) {
+                const x = Math.round(cx + dx), y = Math.round(cy + dy);
+                const hit = document.elementFromPoint(x, y);
+                if (!map.contains(hit) || hit.closest('[data-stop],[data-kind="station"],[data-kind="major"],[id^="circle"],g[id^="fa-path"][aria-label^="خط "],g[data-kind="route"]')) continue;
+                if (otherDots.some(([ox, oy]) => Math.hypot(ox - x, oy - y) < 16)) continue;
+                return {x, y};
+            }
+            return null;
+        }""")
+        self.assertIsNotNone(target)
+        page.touchscreen.tap(target["x"], target["y"])
+        expect(page.locator("#live-board")).to_be_visible()
+        expect(page.locator("#lb-name")).to_contain_text("فرانکلین")
+        expect(page.locator("#selected-station-ring")).to_have_attribute("data-anchor", "stop")
+
+    def test_webkit_rotation_preserves_map_zoom_and_phone_drawer(self):
+        for device in ("iPhone 13", "iPad Mini"):
+            with self.subTest(device=device):
+                page = self.open_map(device=device, engine="webkit")
+                portrait = page.viewport_size
+                page.locator("#plus").tap()
+                before = page.locator("#map").evaluate("""map => {
+                    const {x, y, width, height} = map.viewBox.baseVal;
+                    return [x + width / 2, y + height / 2, width, height];
+                }""")
+                page.set_viewport_size({"width": portrait["height"], "height": portrait["width"]})
+                page.wait_for_function("""() => {
+                    const map = document.querySelector('#map'), {width, height} = map.viewBox.baseVal;
+                    return Math.abs(width / height - map.clientWidth / map.clientHeight) < 0.001;
+                }""")
+                after = page.locator("#map").evaluate("""map => {
+                    const {x, y, width, height} = map.viewBox.baseVal;
+                    return [x + width / 2, y + height / 2, width, height];
+                }""")
+                for actual, expected in zip(after[:2], before[:2]):
+                    self.assertAlmostEqual(actual, expected, delta=1)
+                self.assertAlmostEqual(
+                    min(after[2] / 2500, after[3] / 2700),
+                    min(before[2] / 2500, before[3] / 2700), places=5)
+                box = page.locator(".viewport").bounding_box()
+                self.assertAlmostEqual(box["y"] + box["height"], portrait["width"], delta=2)
+                if device == "iPhone 13":
+                    page.locator("#toggle").tap()
+                    expect(page.locator("#map")).to_be_hidden()
+                    self.assertTrue(page.locator(".maparea").evaluate("area => area.inert"))
+                    page.locator("#toggle").tap()
+                    expect(page.locator("#map")).to_be_visible()
 
     def test_iphone_webkit(self):
         self.mobile_smoke("iPhone 13")
