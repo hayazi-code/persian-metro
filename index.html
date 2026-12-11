@@ -161,7 +161,7 @@ header{min-height:108px;padding-block:12px}
 #selected-station-ring[data-anchor=label]{display:none!important}#selected-station-ring[data-confidence=provisional]{border-style:dashed}
 #selected-station-ring[hidden]{display:none!important}
 #live-board .lb-direction-tabs button[aria-pressed=true]{background:var(--panel,#fff);border-color:var(--edge,#cad9d1);box-shadow:0 1px 4px #173d3718;color:var(--ink,#183832)}
-</style><link rel="stylesheet" href="./creative.css?v=7"><script src="./creative.js?v=9" defer></script><script src="./audience.js?v=3" defer></script><link rel="stylesheet" href="./line-explorer.css?v=14"><script src="./line-explorer.js?v=22" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=5" defer></script><script src="./station-catalog.js?v=6" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
+</style><link rel="stylesheet" href="./creative.css?v=7"><script src="./creative.js?v=9" defer></script><script src="./audience.js?v=3" defer></script><link rel="stylesheet" href="./line-explorer.css?v=14"><script src="./line-explorer.js?v=23" defer></script><link rel="stylesheet" href="./map-export.css?v=1"><script src="./map-export.js?v=3" defer></script><script src="./station-dot-crosswalk.js?v=5" defer></script><script src="./station-catalog.js?v=6" defer></script><style>#lines .route-grid[hidden]{display:none!important}#map-output-tools{bottom:167px}</style><style>
 @media(prefers-reduced-motion:no-preference){
  body.sidebar-open:not(.map-only):not([data-motion=off]) #sidebar{animation:drawer-enter 150ms ease-out}
  @keyframes drawer-enter{from{opacity:.6;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -416,10 +416,17 @@ function labelVisibility(item,on){
  item.visible=on;
  item.el.style.visibility=on?item.originalVisibility:'hidden';
 }
-// Approved civic-building translation, applied before station catalog construction.
+// Approved display names, applied before station catalog construction.
 // Keep the original SVG group, its anchor, and the other lines of a multi-line label.
-function localizeCityHallLabels(){
- const replacements=[['fa-g18500','عمارت شهرداری'],['fa-new_12660','خیابان چمبرز ـ پل بروکلین ـ عمارت شهرداری']];
+function localizeStationLabels(){
+ const replacements=[
+  // SVG group, original line, replacement line, optional full accessible name.
+  ['fa-g18500','تالار شهر','عمارت شهرداری'],
+  ['fa-new_12660','تالار شهر','عمارت شهرداری','خیابان چمبرز ـ پل بروکلین ـ عمارت شهرداری'],
+  ['fa-g20246','خیابان هاوستِن','خیابانِ هاوسْتِن'], // 134
+  ['fa-g17566','خیابان دِکَلب','خیابانِ دِکَلب'], // R30
+  ['fa-g23214','خیابان دِکَلب','خیابانِ دِکَلب'] // L16
+ ];
  const changed=[];
  function fit(text,b){
   text.removeAttribute('transform');
@@ -429,9 +436,9 @@ function localizeCityHallLabels(){
   text.setAttribute('transform','translate('+((b.x+b.r)/2)+' '+((b.y+b.b)/2)+') scale('+k+') translate('+(-t.x-t.width/2)+' '+(-t.y-t.height/2)+')');
   return true;
  }
- for(const [id,name] of replacements){
+ for(const [id,original,line,name=line] of replacements){
   const g=map.getElementById(id);
-  if(!g||!g.getAttribute('aria-label')?.includes('تالار شهر'))continue;
+  if(!g||!g.getAttribute('aria-label')?.includes(original))continue;
   const path=Array.from(g.children).filter(n=>n.localName==='path').pop();
   if(!path)continue;
   try{
@@ -439,7 +446,7 @@ function localizeCityHallLabels(){
    const text=document.createElementNS('http://www.w3.org/2000/svg','text');
    text.setAttribute('class','city-hall-lettering');
    text.setAttribute('aria-hidden','true');
-   text.textContent='عمارت شهرداری';
+   text.textContent=line;
    g.appendChild(text);
    if(!fit(text,b)){text.remove();continue}
    path.remove();
@@ -886,7 +893,7 @@ window.addEventListener('blur',()=>{
 map.addEventListener('gesturestart',e=>{e.preventDefault();if(pointers.size)return;const r=map.getBoundingClientRect(),cx=Number.isFinite(e.clientX)?e.clientX:r.left+r.width/2,cy=Number.isFinite(e.clientY)?e.clientY:r.top+r.height/2,q=point(cx,cy),v=view.slice();nativeGesture={v,cx,cy,anchor:[v[0]+v[2]*q[0],v[1]+v[3]*q[1]]};suppress=true},{passive:false});
 map.addEventListener('gesturechange',e=>{e.preventDefault();if(nativeGesture&&!pointers.size){const g=nativeGesture;customView(scaledView(g.v,g.anchor,e.scale,g.cx,g.cy))}},{passive:false});
 map.addEventListener('gestureend',e=>{e.preventDefault();nativeGesture=null},{passive:false});
-localizeCityHallLabels();
+localizeStationLabels();
 let lineExplorer=null,stationDotClick=null;
 map.addEventListener('click',e=>{
  if(e.detail!==0&&(suppress||pointers.size))return;

@@ -15,6 +15,10 @@ Backlog: https://github.com/hayazi-code/persian-metro/issues
 - Route-isolation release: PR #18 was merged to `main` as `b5890cc2cec52e41792ae831b0bf628a2bcc3147`. GitHub Pages was directly verified after propagation: the new route script loaded and Line 6 lit only its explicit path rather than the old green color family.
 - Browser QA uses pinned Playwright Chromium and WebKit, iPhone and iPad emulation, and mocked GTFS-RT. Local QA passed all 36 cases, including 31 production regressions, four Session 4 cases and a board/map gesture isolation case. The station audit against the recorded MTA inventory and static GTFS found zero unresolved glyphs.
 
+## Station pronunciation
+[Parent checklist](docs/station-pronunciation.csv) tracks one row per catalog ID. Resume with pending evidence or unfamiliar unreviewed names. Check shared labels and duplicate names across IDs. Proposed edits await review. Unchanged rows may identify a component still to check.
+Sources [1] [WNYC](https://project.wnyc.org/pronunciation/) and [2] [StreetEasy interview with 1010 WINS reporter Greg Rice](https://streeteasy.com/blog/kosciuszko-pronunciation-tricky-place-names-nyc/).
+
 ## Next actions
 1. #39 verify Pages deployment of PR #40 and retain physical installed iOS acceptance gate; #3 review the citywide station audit.
 2. #4 reconcile PR #38, extend station-level live coverage and distinguish stale/error states; #5 establish an independently verified preview/release path.
