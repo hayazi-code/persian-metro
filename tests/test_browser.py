@@ -330,6 +330,23 @@ class MapBrowserTests(unittest.TestCase):
             page.locator(".lb-close").click()
             self.clear(page)
 
+    def test_selected_dekalb_clears_ring_on_phone(self):
+        page = self.open_map(device="iPhone 13")
+        self.select(page, "L")
+        page.locator('button[data-station-id="L16"]').click()
+        ring = page.locator("#selected-station-ring")
+        label = page.locator("#fa-g23214 text")
+        expect(ring).to_be_visible()
+        page.evaluate("document.fonts.ready")
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        expect(label).to_be_visible()
+        a, b = label.bounding_box(), ring.bounding_box()
+        self.assertGreaterEqual(a["height"], 12)
+        self.assertTrue(any(
+            a[k]+a[size]+2 <= b[k] or b[k]+b[size]+2 <= a[k]
+            for k, size in (("x", "width"), ("y", "height"))
+        ), (a, b))
+
     def test_all_route_controls_select_and_reset(self):
         page = self.open_map()
         routes = page.locator("#lines button[data-line]").evaluate_all(
