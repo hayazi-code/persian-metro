@@ -19,7 +19,7 @@ BASE = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs"
 SUFFIXES = ["", "-ace", "-bdfm", "-g", "-jz", "-l", "-nqrw", "-si"]
 SAMPLES = [
     ("Brooklyn", "2", "239"), ("Manhattan", "6", "631"),
-    ("Bronx", "6", "603"), ("Queens", "7", "710"),
+    ("Manhattan", "1", "134"), ("Bronx", "6", "603"), ("Queens", "7", "710"),
     ("Staten Island", "SI", "S30"),
 ]
 PROBE = """async (urls) => Promise.all(urls.map(async ({key, variants}) => {
@@ -29,14 +29,17 @@ PROBE = """async (urls) => Promise.all(urls.map(async ({key, variants}) => {
     const timer = setTimeout(() => ctl.abort(), 7000);
     try {
       const response = await fetch(url, {signal: ctl.signal, cache: 'no-store'});
-      if (!response.ok) throw new Error('HTTP ' + response.status);
+      if (!response.ok) {
+        attempts.push({url, category: 'http', status: response.status});
+        continue;
+      }
       const bytes = new Uint8Array(await response.arrayBuffer());
       let binary = '';
       for (let i = 0; i < bytes.length; i += 8192)
         binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
       return {key, url, status: response.status, attempts, body: btoa(binary)};
     } catch (error) {
-      attempts.push({url, error: String(error)});
+      attempts.push({url, category: ctl.signal.aborted ? 'timeout' : 'network', error: String(error)});
     } finally { clearTimeout(timer); }
   }
   return {key, attempts};
@@ -46,7 +49,7 @@ PROBE = """async (urls) => Promise.all(urls.map(async ({key, variants}) => {
 def decode(result):
     payload = result.pop("body", None)
     if payload is None:
-        result["ok"] = False
+        result.update(ok=False, category="unavailable")
         return result
     try:
         raw = base64.b64decode(payload)
@@ -72,18 +75,23 @@ def decode(result):
                 parents.add(stop.stop_id[:-1] if suffix in ("N", "S") else stop.stop_id)
                 routes.add(trip.trip.route_id)
                 directions.add(suffix if suffix in ("N", "S") else "unknown")
+        if not stamp or not feed.IsInitialized():
+            result["category"] = "invalid"
+        elif abs(now-stamp) >= 180:
+            result["category"] = "stale" if now > stamp else "future"
         result.update(bytes=len(raw), timestamp=stamp, age_seconds=round(now-stamp),
                       active_parent_count=len(parents), routes=sorted(routes),
                       directions=sorted(directions),
                       ok=bool(feed.IsInitialized() and stamp and abs(now-stamp) < 180))
     except Exception as error:
-        result.update(ok=False, decode_error=str(error))
+        result.update(ok=False, category="decode", decode_error=str(error))
     return result
 
 
 def run_engine(engine):
     report = {"engine": engine.name, "feeds": [], "stations": [], "page_errors": []}
     with engine.launch() as browser:
+        report["browser_version"] = browser.version
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
         page.set_default_timeout(25000)
         page.on("pageerror", lambda error: report["page_errors"].append(str(error)))
@@ -93,6 +101,17 @@ def run_engine(engine):
         urls = [{"key": "gtfs"+s, "variants": [BASE+s, BASE.replace("/nyct%2F", "/nyct/")+s]}
                 for s in SUFFIXES]
         report["feeds"] = [decode(r) for r in page.evaluate(PROBE, urls)]
+        # A 200 with a bad feed must not mask a valid compatibility endpoint.
+        retry = [dict(key=f["key"], variants=u["variants"][1:])
+                 for f, u in zip(report["feeds"], urls)
+                 if not f["ok"] and f.get("url") == u["variants"][0]]
+        if retry:
+            replacements = {r["key"]: decode(r) for r in page.evaluate(PROBE, retry)}
+            for i, first in enumerate(report["feeds"]):
+                if first["key"] in replacements:
+                    last = replacements[first["key"]]
+                    last["attempts"].insert(0, first)
+                    report["feeds"][i] = last
         for borough, route, stop in SAMPLES:
             sample = {"borough": borough, "route": route, "parent": stop, "directions": []}
             try:
@@ -114,7 +133,8 @@ def run_engine(engine):
                     tab.click()
                     count = page.locator(".lb-row").count()
                     sample["directions"].append({"label": tab.inner_text(), "count": count})
-                sample["ok"] = ("زمان داده‌ها:" in sample["status"] and bool(sample["directions"])
+                sample["ok"] = ("زمان داده‌ها:" in sample["status"] and len(sample["directions"]) >= 2
+                                and "بخشی از داده‌ها" not in sample["status"]
                                 and all(d["count"] <= 4 for d in sample["directions"]))
             except Exception as error:
                 sample.update(ok=False, error=str(error))
