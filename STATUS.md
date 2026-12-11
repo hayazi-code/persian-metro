@@ -19,6 +19,8 @@ Backlog: https://github.com/hayazi-code/persian-metro/issues
 [Parent checklist](docs/station-pronunciation.csv) tracks one row per catalog ID. Resume with pending evidence or unfamiliar unreviewed names. Check shared labels and duplicate names across IDs. Proposed edits await review. Unchanged rows may identify a component still to check.
 Sources [1] [WNYC](https://project.wnyc.org/pronunciation/) and [2] [StreetEasy interview with 1010 WINS reporter Greg Rice](https://streeteasy.com/blog/kosciuszko-pronunciation-tricky-place-names-nyc/).
 
+Sources [3] [Dyckman Street IPA](https://en.wikipedia.org/wiki/Dyckman_Street) and [4] [Brooklyn borough historian via Ditmas Park Patch](https://patch.com/new-york/ditmaspark/five-things-you-probably-didn-t-know-about-ditmas-park).
+
 ## Next actions
 1. #39 verify Pages deployment of PR #40 and retain physical installed iOS acceptance gate; #3 review the citywide station audit.
 2. #4 reconcile PR #38, extend station-level live coverage and distinguish stale/error states; #5 establish an independently verified preview/release path.

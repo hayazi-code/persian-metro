@@ -315,6 +315,8 @@ class MapBrowserTests(unittest.TestCase):
     def test_station_vowel_marks(self):
         page = self.open_map()
         for route, stop, group, name in (
+            ("1", "109", "fa-g19848", "خیابانِ دایکْمِن"),
+            ("A", "A03", "fa-g22046", "خیابانِ دایکْمِن"),
             ("1", "134", "fa-g20246", "خیابانِ هاوسْتِن"),
             ("L", "L16", "fa-g23214", "خیابانِ دِکَلب"),
             ("R", "R30", "fa-g17566", "خیابانِ دِکَلب"),
