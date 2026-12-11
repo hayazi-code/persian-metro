@@ -370,6 +370,16 @@ class MapBrowserTests(unittest.TestCase):
             page.evaluate(frame)
             self.assertEqual(labels.evaluate_all(snapshot), detail)
 
+        neighborhood_scales = """nodes => Object.fromEntries(nodes
+            .filter(g => g.matches('[data-kind="neighborhood"],[data-adaptive-kind="neighborhood"]')
+                && g.style.visibility !== 'hidden')
+            .map(g => {
+                const matrix = g.getCTM();
+                return [g.id, Math.hypot(matrix.a, matrix.b)];
+            }))"""
+        classic_sizes = labels.evaluate_all(neighborhood_scales)
+        stations = page.locator("#map g[data-kind='station'], #map g[data-kind='major']")
+        station_detail = stations.evaluate_all(snapshot)
         for theme in ("historical", "classic", "sleek", "modern", "minimal"):
             page.locator("#creative-theme").evaluate(
                 """(e, theme) => {
@@ -378,8 +388,16 @@ class MapBrowserTests(unittest.TestCase):
                 }""", theme
             )
             page.evaluate(frame)
-            self.assertEqual(labels.evaluate_all(snapshot), detail)
-        self.assertEqual(page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS), [])
+            self.assertEqual(stations.evaluate_all(snapshot), station_detail)
+            if theme == "historical":
+                historic_sizes = labels.evaluate_all(neighborhood_scales)
+                shared = historic_sizes.keys() & classic_sizes.keys()
+                self.assertGreater(len(shared), 5)
+                for label in shared:
+                    self.assertAlmostEqual(historic_sizes[label] / classic_sizes[label], 1.15, places=3)
+            else:
+                self.assertEqual(labels.evaluate_all(snapshot), detail)
+            self.assertEqual(page.evaluate(CARTOGRAPHIC_SYMBOL_OVERLAPS), [])
 
     def test_park_labels_fit_and_yield_to_stations(self):
         page = self.open_map()
