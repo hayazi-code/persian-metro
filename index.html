@@ -913,20 +913,54 @@ function decodeLive(buf){let f=fields(new Uint8Array(buf)),stamp=first(sub(first
 let liveCache=null,livePending=null,liveSelected=null,liveTimer=null,liveRequest=0;
 // The official API uses an encoded slash; the literal slash is a compatibility fallback.
 const liveProxy=''; // Optional deployed, first-party feed proxy; never invent an endpoint.
+const feedMaxAge=180;
+const freshStamp=stamp=>stamp>0&&Math.abs(Date.now()/1000-stamp)<feedMaxAge;
 async function fetchLiveFeed(suffix){
  const key='gtfs'+suffix,urls=[...(liveProxy?[liveProxy.replace(/\/$/,'')+'/'+key]:[]),liveBase+suffix,liveBase.replace('/nyct%2F','/nyct/')+suffix];
- let last;
- for(const url of [...new Set(urls)]){const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),7000);try{
- const r=await fetch(url,{signal:controller.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
- const decoded=decodeLive(await r.arrayBuffer());if(!decoded.stamp)throw Error('missing feed timestamp');
- if(Math.abs(Date.now()/1000-decoded.stamp)>=180)throw Error('stale feed');
- return {...decoded,key};
- }catch(e){last=e}finally{clearTimeout(timeout)}}
- throw Error(key+': '+(last?.message||'unavailable'));
+ const attempts=[];
+ for(const url of new Set(urls)){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),7000);
+  try{
+   const r=await fetch(url,{signal:controller.signal,cache:'no-store'});
+   if(!r.ok){attempts.push('HTTP '+r.status);continue}
+   const bytes=await r.arrayBuffer();
+   let decoded;
+   try{decoded=decodeLive(bytes)}catch{attempts.push('invalid protobuf');continue}
+   if(!decoded.stamp){attempts.push('missing timestamp');continue}
+   if(!freshStamp(decoded.stamp)){attempts.push('stale');continue}
+   return {...decoded,key};
+  }catch(e){attempts.push(e.name==='AbortError'?'timeout':'network')}
+  finally{clearTimeout(timeout)}
+ }
+ return {key,attempts};
 }
-async function loadLive(){if(liveCache&&Date.now()-liveCache.fetched<25000)return liveCache;if(livePending)return livePending;livePending=(async()=>{const results=await Promise.allSettled(liveFeeds.map(fetchLiveFeed));const good=results.filter(x=>x.status==='fulfilled').map(x=>x.value);const failed=results.filter(x=>x.status==='rejected').map(x=>String(x.reason));if(failed.length)console.warn('Metro live feed diagnostics',failed);if(!good.length)throw Error('feed');return liveCache={fetched:Date.now(),stamp:Math.min(...good.map(x=>x.stamp)),rows:good.flatMap(x=>x.rows),count:good.length,keys:good.map(x=>x.key)}})();try{return await livePending}finally{livePending=null}}
+function usableFeeds(snapshot){
+ const good=[],failed=[];
+ for(const feed of snapshot.feeds){
+  if(feed.attempts)failed.push(feed);
+  else if(!freshStamp(feed.stamp))failed.push({key:feed.key,attempts:['stale']});
+  else good.push(feed);
+ }
+ const stale=failed.some(f=>f.attempts.includes('stale'));
+ return {stamp:Math.min(...good.map(f=>f.stamp)),rows:good.flatMap(f=>f.rows),
+         count:good.length,keys:good.map(f=>f.key),failed,stale};
+}
+async function loadLive(force=false){
+ if(livePending)return livePending;
+ if(!force&&liveCache&&Date.now()-liveCache.fetched<25000&&
+    liveCache.feeds.every(f=>freshStamp(f.stamp)))return liveCache;
+ livePending=(async()=>{
+  const snapshot={feeds:await Promise.all(liveFeeds.map(fetchLiveFeed)),fetched:Date.now()};
+  const {failed}=usableFeeds(snapshot);
+  if(failed.length)console.warn('Metro live feed diagnostics',failed);
+  liveCache=failed.length?null:snapshot;
+  return snapshot;
+ })();
+ try{return await livePending}finally{livePending=null}
+}
+let liveExpiry;
 const board=document.createElement('section');board.id='live-board';board.hidden=true;board.setAttribute('aria-label','تابلوی حرکت قطارها');board.innerHTML='<div class="lb-head"><div><div class="eyebrow">چهار قطار بعدی</div><h2 id="lb-name"></h2></div><button type="button" class="lb-close" aria-label="بستن تابلو">×</button></div><div class="lb-meta" role="status" id="lb-status"></div><div id="lb-content"></div><button type="button" id="lb-refresh">به‌روزرسانی</button><p class="lb-small">زمان‌ها پیش‌بینی‌شده‌اند و ممکن است تغییر کنند. منبع: سازمان حمل‌ونقل نیویورک</p>';vp.appendChild(board);
-const lbStatus=$('lb-status'),lbContent=$('lb-content');function closeLive(){board.hidden=true;liveSelected=null;boardSwipe=null;liveRequest++;clearInterval(liveTimer)}board.querySelector('.lb-close').onclick=closeLive;$('lb-refresh').onclick=()=>{liveCache=null;refreshLive()};board.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeLive()}});
+const lbStatus=$('lb-status'),lbContent=$('lb-content');function closeLive(){board.hidden=true;liveSelected=null;boardSwipe=null;liveRequest++;clearTimeout(liveExpiry);clearInterval(liveTimer)}board.querySelector('.lb-close').onclick=closeLive;$('lb-refresh').onclick=()=>{liveCache=null;refreshLive()};board.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeLive()}});
 // Horizontal gestures page through a route; vertical scrolling stays native.
 board.querySelector('.lb-head').insertAdjacentHTML('afterend','<nav class="lb-nav" aria-label="پیمایش ایستگاه‌ها" hidden><select id="lb-route" aria-label="خط برای پیمایش ایستگاه‌ها"></select><div class="lb-nav-buttons"><button type="button" id="lb-prev"><span aria-hidden="true">›</span><span><small>ایستگاه پیشین</small><strong></strong></span></button><button type="button" id="lb-next"><span aria-hidden="true">‹</span><span><small>ایستگاه بعدی</small><strong></strong></span></button></div></nav>');
 const lbNav=board.querySelector('.lb-nav'),lbRoute=$('lb-route'),lbPrev=$('lb-prev'),lbNext=$('lb-next');
@@ -1043,18 +1077,27 @@ board.addEventListener('wheel',e=>{
 const timeText=t=>t?new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/New_York'}).format(new Date(t*1000)):'نامشخص';
 const minText=t=>t-Date.now()/1000<60?'تا یک دقیقه':fa(Math.ceil((t-Date.now()/1000)/60))+' دقیقه';
 let liveDirection=null;
-function renderLive(cache){
+function renderLive(snapshot){
  if(!liveSelected)return;lbContent.replaceChildren();const ids=liveSelected.ids,now=Date.now()/1000;
+ clearTimeout(liveExpiry);
+ const cache=usableFeeds(snapshot);
+ if(!cache.count){
+  lbStatus.textContent=cache.stale?'زمان داده‌ها معتبر نیست.':'ارتباط با منبع داده برقرار نشد.';
+  lbContent.textContent=cache.stale?'داده‌ها به‌روز نیستند. برای دریافت زمان‌های تازه دوباره تلاش کنید.':'اطلاعات لحظه‌ای در دسترس نیست؛ دوباره تلاش کنید.';
+  return;
+ }
+ // Remove expired groups even between scheduled refreshes.
+ liveExpiry=setTimeout(()=>{if(!board.hidden)renderLive(snapshot)},Math.max(1,(cache.stamp+feedMaxAge)*1000-Date.now()+1));
  const nextTime=x=>x.a>=now?x.a:x.d>=now?x.d:Math.max(x.a||0,x.d||0),seen=new Set();
- const found=cache.rows.filter(x=>ids.includes(x.id.replace(/[NS]$/,''))&&Math.max(x.a||0,x.d||0)>=now-10).sort((a,b)=>nextTime(a)-nextTime(b)).filter(x=>{const k=x.trip+'|'+x.id;if(seen.has(k))return false;seen.add(k);return true});
+ const found=cache.rows.filter(x=>ids.includes(x.id.replace(/[NS]$/,''))&&Math.max(x.a||0,x.d||0)>=now).sort((a,b)=>nextTime(a)-nextTime(b)).filter(x=>{const k=x.trip+'|'+x.id;if(seen.has(k))return false;seen.add(k);return true});
  const dirOf=x=>x.id.endsWith('N')?'N':x.id.endsWith('S')?'S':'';
  const groups={N:found.filter(x=>dirOf(x)==='N'),S:found.filter(x=>dirOf(x)==='S'),'':found.filter(x=>dirOf(x)==='')};
  const labels={N:'شمال‌رو',S:'جنوب‌رو','':'جهت نامشخص'};
  if(liveDirection===null)liveDirection=found.length?dirOf(found[0]):'N';
- lbStatus.textContent='زمان داده‌ها: '+timeText(cache.stamp)+(cache.count<liveFeeds.length?' · بخشی از داده‌ها در دسترس نیست':'');
+ lbStatus.textContent='زمان داده‌ها: '+timeText(cache.stamp)+(cache.stale?' · بخشی از داده‌ها به‌روز نیست':cache.count<liveFeeds.length?' · بخشی از داده‌ها در دسترس نیست':'');
  const tabs=document.createElement('div');tabs.className='lb-direction-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','جهت حرکت قطار');
  for(const dir of ['N','S',...(groups[''].length||liveDirection===''?['']:[])]){
-  const b=document.createElement('button');b.type='button';b.textContent=labels[dir];b.setAttribute('aria-pressed',String(liveDirection===dir));b.onclick=()=>{liveDirection=dir;renderLive(cache);lbContent.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})};tabs.append(b)
+  const b=document.createElement('button');b.type='button';b.textContent=labels[dir];b.setAttribute('aria-pressed',String(liveDirection===dir));b.onclick=()=>{liveDirection=dir;renderLive(snapshot);lbContent.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})};tabs.append(b)
  }
  lbContent.append(tabs);
  const list=groups[liveDirection].slice(0,4);
@@ -1066,8 +1109,11 @@ function renderLive(cache){
   const times=document.createElement('div');times.className='lb-times lb-min';times.textContent=minText(nextTime(x));row.append(mark,dest,times);lbContent.append(row)
  }
 }
-async function refreshLive(){if(!liveSelected||!liveSelected.ids.length)return;const token=++liveRequest;lbStatus.textContent='دریافت اطلاعات لحظه‌ای…';try{const c=await loadLive();if(token===liveRequest&&!board.hidden)renderLive(c)}catch(e){if(token!==liveRequest)return;lbStatus.textContent='ارتباط با منبع داده برقرار نشد.';lbContent.textContent='اطلاعات لحظه‌ای در دسترس نیست؛ دوباره تلاش کنید.'}}
-function openLive(name,ids,route,preserveDirection=false){clearInterval(liveTimer);liveRequest++;if(!preserveDirection||!['N','S'].includes(liveDirection))liveDirection=null;liveSelected={name,ids};$('lb-name').textContent=name;board.hidden=false;lbContent.replaceChildren();board.scrollTop=0;updateBoardNavigation(route);lbMapNote.hidden=true;lbMapNote.textContent='';$('lb-refresh').hidden=!ids.length;if(!ids.length){lbStatus.textContent='شناسهٔ ایستگاه هنوز تأیید نشده است.';lbContent.textContent='برای جلوگیری از نمایش زمان قطارهای ایستگاه دیگر، اطلاعات حرکت فعلاً نمایش داده نمی‌شود.';return}refreshLive();liveTimer=setInterval(()=>{if(!document.hidden)refreshLive()},30000)}
+async function refreshLive(force=false){if(!liveSelected||!liveSelected.ids.length)return;const token=++liveRequest;lbStatus.textContent='دریافت اطلاعات لحظه‌ای…';try{const c=await loadLive(force===true);if(token===liveRequest&&!board.hidden)renderLive(c)}catch(e){if(token!==liveRequest)return;clearTimeout(liveExpiry);lbStatus.textContent='ارتباط با منبع داده برقرار نشد.';lbContent.textContent='اطلاعات لحظه‌ای در دسترس نیست؛ دوباره تلاش کنید.'}}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&!board.hidden){lbContent.replaceChildren();clearTimeout(liveExpiry);refreshLive(true)}
+});
+function openLive(name,ids,route,preserveDirection=false){clearTimeout(liveExpiry);clearInterval(liveTimer);liveRequest++;if(!preserveDirection||!['N','S'].includes(liveDirection))liveDirection=null;liveSelected={name,ids};$('lb-name').textContent=name;board.hidden=false;lbContent.replaceChildren();board.scrollTop=0;updateBoardNavigation(route);lbMapNote.hidden=true;lbMapNote.textContent='';$('lb-refresh').hidden=!ids.length;if(!ids.length){lbStatus.textContent='شناسهٔ ایستگاه هنوز تأیید نشده است.';lbContent.textContent='برای جلوگیری از نمایش زمان قطارهای ایستگاه دیگر، اطلاعات حرکت فعلاً نمایش داده نمی‌شود.';return}refreshLive();liveTimer=setInterval(()=>{if(!document.hidden)refreshLive()},30000)}
 // Use explicit SVG label-to-GTFS bindings; unmapped labels deliberately fail closed.
 const catalog=window.MetroStationCatalog?window.MetroStationCatalog(map,by):null;
 // Keep the selection marker in stable source-map coordinates, independent of moving labels.
