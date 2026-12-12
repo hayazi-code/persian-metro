@@ -5,7 +5,7 @@ parent_id,svg_group,status,notes
 106,fa-g19792,unreviewed,
 107,fa-g19824,unreviewed,
 108,fa-g19836,unreviewed,
-109,fa-g19848,proposed,Dyckman /daɪkmɪn/ [3]. Ezafe + suppress an extra vowel at k-m + approximate short i. See A03.
+109,fa-g19848,proposed,Dyckman /daɪkmɪn/ [3]. Ezafe and marks for the k-m cluster and short second vowel. See A03.
 110,fa-g19868,unreviewed,
 111,fa-g19880,unreviewed,
 112,fa-g13155,unreviewed,
@@ -30,7 +30,7 @@ parent_id,svg_group,status,notes
 131,fa-g20188,unreviewed,
 132,fa-g13019,unreviewed,
 133,fa-g20198,unreviewed,
-134,fa-g20246,proposed,Houston · HOW-stuhn [1]. Add ezafe and prevent a vowel between s and t.
+134,fa-g20246,proposed,Houston Street HOW-stuhn [1]. Add ezafe and prevent a vowel between s and t. The separate road annotation is outside the station catalog.
 135,fa-g20266,unreviewed,
 136,fa-g24056,unreviewed,
 137,fa-g20282,unreviewed,
@@ -66,7 +66,7 @@ parent_id,svg_group,status,notes
 230,fa-g20648,unreviewed,
 231,pilot-fa-1,unreviewed,
 232,pilot-fa-2,unreviewed,
-233,pilot-fa-3,unreviewed,
+233,pilot-fa-3,pending,Hoyt. English name /hɔɪt/ [7]. Check Brooklyn stop audio and choose a shared Persian reading with A42.
 234,pilot-fa-4,unreviewed,
 235,pilot-fa-5,unreviewed,
 236,pilot-fa-6,unreviewed,
@@ -93,7 +93,7 @@ parent_id,svg_group,status,notes
 301,fa-g20346,unreviewed,
 302,fa-g20370,unreviewed,
 401,fa-g21182,unreviewed,
-402,fa-g21200,pending,Mosholu · Mosh-ah-lu [2] vs existing موشولو. Check announcement before any respelling.
+402,fa-g21200,pending,"Mosholu. Published local readings vary [2,5]. Compare current 4 train announcement before any respelling of موشولو."
 405,fa-g21224,unreviewed,
 406,fa-g21256,unreviewed,
 407,fa-g21284,unreviewed,
@@ -178,7 +178,7 @@ parent_id,svg_group,status,notes
 901,fa-g12939,unreviewed,
 902,fa-g13663,unreviewed,
 A02,fa-g22022,unreviewed,
-A03,fa-g22046,proposed,Dyckman [3]. Same reading as 109.
+A03,fa-g22046,proposed,Dyckman /daɪkmɪn/ [3]. Same reading and marks as 109.
 A05,fa-g22066,unreviewed,
 A06,fa-g22078,unreviewed,
 A07,fa-g22090,unreviewed,
@@ -208,7 +208,7 @@ A36,fa-g13773,unreviewed,
 A38,fa-g13753,unreviewed,
 A40,fa-g16434,unreviewed,
 A41,fa-g13813,unreviewed,
-A42,fa-g16476,unchanged,Schermerhorn component matches SKER-mer-horn [1]. SKIM variant [2]. Hoyt still to check.
+A42,fa-g16476,pending,Schermerhorn component kept per SKER-mer-horn [1]. Hoyt /hɔɪt/ [7] needs Brooklyn stop audio and a paired review with 233.
 A43,fa-g22280,unreviewed,
 A44,fa-g22304,unreviewed,
 A45,fa-g13267,unreviewed,
@@ -237,7 +237,7 @@ B12,fa-g18090,unreviewed,
 B13,fa-g18098,unreviewed,
 B14,fa-g18132,unreviewed,
 B15,fa-g18142,unreviewed,
-B16,fa-g13231,unreviewed,
+B16,fa-g13231,unchanged,62 St uses its own numeric label. Transfer partner N04 carries the New Utrecht name [6].
 B17,fa-g18152,unreviewed,
 B18,fa-g18162,unreviewed,
 B19,fa-g18172,unreviewed,
@@ -272,7 +272,7 @@ D26,pilot-fa-39,unreviewed,
 D27,fa-g17592,unreviewed,
 D28,fa-g17614,unreviewed,
 D29,fa-g17632,unreviewed,
-D30,fa-g17654,pending,Cortelyou [4]. Cortle-you vs Cor-tell-ya. Confirm MTA audio before marking. Preserve جادهٔ.
+D30,fa-g17654,pending,Cortelyou. Historian reports CORT-le-you and neighborhood account reports cor-TELL-you [4]. Check current Q announcement. Preserve جادهٔ.
 D31,fa-g17678,unreviewed,
 D32,fa-g24280,unreviewed,
 D33,fa-g17700,unreviewed,
@@ -320,7 +320,7 @@ F38,fa-g17448,unreviewed,
 F39,fa-g17464,unreviewed,
 G05,fa-g16224,unreviewed,
 G06,fa-g16178,unreviewed,
-G07,fa-g16136,pending,Van Wyck · Wick vs Wike [2]. Keep وَن ویک pending station audio.
+G07,fa-g16136,pending,"Van Wyck. WNYC supports Wick and CBS documents both Wick and Wike for the expressway [1,8]. Keep وَن ویک pending E train audio."
 G08,fa-g16004,unreviewed,
 G09,fa-g15994,unreviewed,
 G10,fa-g15968,unreviewed,
@@ -375,7 +375,7 @@ J27,fa-g13119,unreviewed,
 J28,fa-g19380,unreviewed,
 J29,fa-g22766,unreviewed,
 J30,fa-g22784,unreviewed,
-J31,fa-g22800,pending,"Kosciuszko · station audio needed to choose Brooklyn vs Polish forms [1,2]."
+J31,fa-g22800,pending,"Kosciuszko. Local street and bridge accounts give several readings [1,2]. Check current J train audio before changing کوشیوشکو."
 L01,fa-g13493,unreviewed,
 L02,fa-g12975,unreviewed,
 L03,fa-g13995,unreviewed,
@@ -420,7 +420,7 @@ M22,fa-g13753,unreviewed,
 M23,fa-g24190,unreviewed,
 N02,fa-g17968,unreviewed,
 N03,fa-g17976,unreviewed,
-N04,fa-g13203,unreviewed,
+N04,fa-g13203,pending,New Utrecht. Brooklyn YOU-trekt [6]; existing اوترخت reflects a different reading. Confirm station usage before a spelling change. See B16.
 N05,fa-g18010,unreviewed,
 N06,fa-g18020,unreviewed,
 N07,fa-g18030,unreviewed,
