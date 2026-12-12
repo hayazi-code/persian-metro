@@ -133,7 +133,7 @@ window.MetroLineExplorer=function(ctx){
    if(n.classList.contains('st18'))relevant=false;
    n.classList.add(relevant?'line-transfer-relevant':'line-transfer-muted');filtered.push(n);
   }
-  const norm=s=>(s||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/خیابان‌های|خیابانهای|خیابان|بلوار|ایستگاه|پارک‌وی|پارکوی|جاده|میدان/g,'').replace(/[\s‌‍ـ،\-–—َُِٔ]/g,'');
+  const norm=s=>(s||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/خیابان‌های|خیابانهای|خیابان|بلوار|ایستگاه|پارک‌وی|پارکوی|جاده|میدان/g,'').replace(/[\s‌‍ـ،\-–—ٔ\u064b-\u0652]/g,'');
   const expected=(names[id]||'').split('|').filter(Boolean).map(norm);
   const known=new Set([...(routes[id]||[]),...(ctx.catalog?.list(id)||[]).map(e=>e.id)]);
   for(const n of map.querySelectorAll('g[data-kind="station"],g[data-kind="major"]')){

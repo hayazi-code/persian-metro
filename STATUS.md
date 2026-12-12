@@ -15,6 +15,20 @@ Backlog: https://github.com/hayazi-code/persian-metro/issues
 - Route-isolation release: PR #18 was merged to `main` as `b5890cc2cec52e41792ae831b0bf628a2bcc3147`. GitHub Pages was directly verified after propagation: the new route script loaded and Line 6 lit only its explicit path rather than the old green color family.
 - Browser QA uses pinned Playwright Chromium and WebKit, iPhone and iPad emulation, and mocked GTFS-RT. Local QA passed all 36 cases, including 31 production regressions, four Session 4 cases and a board/map gesture isolation case. The station audit against the recorded MTA inventory and static GTFS found zero unresolved glyphs.
 
+## Station pronunciation
+[Parent checklist](docs/station-pronunciation.csv) has one row per canonical catalog ID, including separate parents that share a station label or complex. `proposed` marks names implemented on this review branch, `unchanged` records a completed review, `pending` records the remaining evidence or editorial decision, and `unreviewed` identifies untouched rows. Record component-level findings for compound names. Check duplicate names in the route list, arrivals panel and accessible map labels before proposing the next batch.
+
+Sources keyed in the checklist:
+
+1. [WNYC pronunciation guide](https://project.wnyc.org/pronunciation/), local readings for Houston, DeKalb, Schermerhorn, Van Wyck and the Kosciuszko Bridge.
+2. [1010 WINS reporter interview](https://streeteasy.com/blog/kosciuszko-pronunciation-tricky-place-names-nyc/), local variants for Kosciuszko Street, Mosholu, Schermerhorn and Van Wyck.
+3. [Dyckman Street IPA](https://en.wikipedia.org/wiki/Dyckman_Street), with the same first syllable documented for the [1](https://en.wikipedia.org/wiki/Dyckman_Street_station_(IRT_Broadway%E2%80%93Seventh_Avenue_Line)) and [A](https://en.wikipedia.org/wiki/Dyckman_Street_station_(IND_Eighth_Avenue_Line)) stations.
+4. [Brooklyn borough historian in Patch](https://patch.com/new-york/ditmaspark/five-things-you-probably-didn-t-know-about-ditmas-park) and [Kevin Walsh's neighborhood account](https://forgotten-ny.com/2009/12/cortelyou-road-brooklyn/), differing readings of Cortelyou.
+5. [NY1 Bronx reporting](https://ny1.com/nyc/bronx/human-interest/2021/05/04/mosholu-parkway--a-backyard-for-bronx-neighborhoods), Mosholu's contested pronunciation.
+6. [Forgotten New York](https://forgotten-ny.com/2019/01/lost-neighborhoods-of-brooklyn-and-queens/) for the Brooklyn reading of New Utrecht and [MTA complex map](https://ibx.mta.info/map/) for the paired 62 St stop.
+7. [Dictionary.com entry for Hoyt](https://www.dictionary.com/browse/hoyt), English name pronunciation. This is lexical evidence and does not document the Brooklyn stop announcements.
+8. [CBS New York](https://www.cbsnews.com/newyork/news/sweet-spot-van-wyck-expressway/), distinguishes common local Van Wick from the family's Van Wike.
+
 ## Next actions
 1. #39 verify Pages deployment of PR #40 and retain physical installed iOS acceptance gate; #3 review the citywide station audit.
 2. #4 reconcile PR #38, extend station-level live coverage and distinguish stale/error states; #5 establish an independently verified preview/release path.

@@ -312,6 +312,43 @@ class MapBrowserTests(unittest.TestCase):
             expect(page.locator(f'.line-explorer-stops button[data-station-id="{stop}"]')).to_contain_text("عمارت شهرداری")
             self.clear(page)
 
+    def test_station_vowel_marks(self):
+        page = self.open_map()
+        for route, stop, group, name in (
+            ("1", "109", "fa-g19848", "خیابانِ دایکْمِن"),
+            ("A", "A03", "fa-g22046", "خیابانِ دایکْمِن"),
+            ("1", "134", "fa-g20246", "خیابانِ هاوسْتِن"),
+            ("L", "L16", "fa-g23214", "خیابانِ دِکَلب"),
+            ("R", "R30", "fa-g17566", "خیابانِ دِکَلب"),
+        ):
+            label = page.locator("#map #" + group)
+            expect(label).to_have_attribute("aria-label", name)
+            expect(label.locator("text")).to_have_text(name)
+            self.select(page, route)
+            button = page.locator(f'.line-explorer-stops button[data-station-id="{stop}"]')
+            expect(button).to_contain_text(name)
+            button.click()
+            expect(page.locator("#lb-name")).to_have_text(name)
+            page.locator(".lb-close").click()
+            self.clear(page)
+
+    def test_selected_dekalb_clears_ring_on_phone(self):
+        page = self.open_map(device="iPhone 13")
+        self.select(page, "L")
+        page.locator('button[data-station-id="L16"]').click()
+        ring = page.locator("#selected-station-ring")
+        label = page.locator("#fa-g23214 text")
+        expect(ring).to_be_visible()
+        page.evaluate("document.fonts.ready")
+        page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        expect(label).to_be_visible()
+        a, b = label.bounding_box(), ring.bounding_box()
+        self.assertGreaterEqual(a["height"], 12)
+        self.assertTrue(any(
+            a[k]+a[size]+2 <= b[k] or b[k]+b[size]+2 <= a[k]
+            for k, size in (("x", "width"), ("y", "height"))
+        ), (a, b))
+
     def test_all_route_controls_select_and_reset(self):
         page = self.open_map()
         routes = page.locator("#lines button[data-line]").evaluate_all(
