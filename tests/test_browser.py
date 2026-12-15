@@ -92,10 +92,10 @@ def message(field, value):
     return varint((field << 3) | 2) + varint(len(value)) + value
 
 
-def fixture(with_trains=True, station="239", route="2"):
+def fixture(with_trains=True, station="239", route="2", age=0):
     """Minimal GTFS-RT FeedMessage with six trips per direction at Franklin Av."""
     now = int(time.time())
-    result = message(1, message(1, "2.0") + number(3, now))
+    result = message(1, message(1, "2.0") + number(3, now-age))
     if not with_trains:
         return result
     for direction in ("N", "S"):
@@ -166,11 +166,12 @@ class MapBrowserTests(unittest.TestCase):
             elif url.startswith(self.origin + "/"):
                 route.continue_()
             elif parsed.hostname == "api-endpoint.mta.info":
-                if feed_mode == "offline":
+                if feed_mode == "offline" or (feed_mode == "stale_fallback" and "/nyct/" in parsed.path):
                     route.fulfill(status=503, headers={"access-control-allow-origin": "*"})
                 else:
                     suffix = parsed.path.lower()
-                    body = fixture(suffix.endswith("gtfs") and feed_mode != "empty", station, route_id)
+                    stale = feed_mode in ("stale", "stale_fallback") or (feed_mode == "partial" and suffix.endswith("-ace"))
+                    body = fixture(suffix.endswith("gtfs") and feed_mode != "empty", station, route_id, 240 if stale else 176 if feed_mode == "expiring" else 0)
                     route.fulfill(status=200, body=body, headers={
                         "content-type": "application/x-protobuf",
                         "access-control-allow-origin": "*",
@@ -807,6 +808,25 @@ class MapBrowserTests(unittest.TestCase):
         self.swipe_board(title, -90, 4)
         expect(stops.nth(20)).to_have_attribute("aria-current", "true")
         expect(title).to_have_text(stops.nth(20).text_content())
+
+    def test_stale_primary_survives_unavailable_fallback(self):
+        page = self.open_map(feed_mode="stale_fallback")
+        self.open_franklin(page)
+        expect(page.locator("#lb-status")).to_contain_text("زمان داده‌ها معتبر نیست")
+        expect(page.locator(".lb-row")).to_have_count(0)
+
+    def test_expired_predictions_clear_before_next_poll(self):
+        page = self.open_map(feed_mode="expiring")
+        self.open_franklin(page)
+        expect(page.locator(".lb-row")).to_have_count(4)
+        expect(page.locator("#lb-status")).to_contain_text("زمان داده‌ها معتبر نیست", timeout=6500)
+        expect(page.locator(".lb-row")).to_have_count(0)
+
+    def test_partial_stale_keeps_fresh_routes(self):
+        page = self.open_map(feed_mode="partial")
+        self.open_franklin(page)
+        expect(page.locator("#lb-status")).to_contain_text("بخشی از داده‌ها به‌روز نیست")
+        expect(page.locator(".lb-row")).to_have_count(4)
 
     def test_empty_feed_is_not_an_outage(self):
         page = self.open_map(feed_mode="empty")
