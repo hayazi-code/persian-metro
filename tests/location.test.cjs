@@ -21,4 +21,4 @@ test('high accuracy requested',()=>assert.match(source,/enableHighAccuracy:true/
 
 test('separate Church Avenue stations use their own IDs',()=>{assert.equal(nearest(coords,40.650527,-73.962982,20).id,'D28');assert.equal(nearest(coords,40.650843,-73.949575,20).id,'244')});
 test('Brighton local stops',()=>{for(const id of ['D27','D29','D30'])assert.equal(nearest(coords,...coords[id],20).id,id)});
-test('all five boroughs',()=>{for(const id of ['101','D28','701','201','S31'])assert.equal(nearest(coords,...coords[id],20).id,id)});
+test('all five boroughs',()=>{for(const id of ['125','D28','701','201','S31'])assert.equal(nearest(coords,...coords[id],20).id,id)});
