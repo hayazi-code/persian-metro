@@ -218,6 +218,36 @@ class MapBrowserTests(unittest.TestCase):
         expect(page.locator("#map")).not_to_have_class(re.compile(r"\bline-focus\b"))
         expect(page.locator("#map .line-lit, #map .line-background-dimmed, #map .line-context-dimmed, #map .line-transfer-relevant, #map .line-transfer-muted")).to_have_count(0)
 
+    def test_brighton_church_avenue_location_uses_confirmed_glyph(self):
+        page = self.open_map(device="iPhone 13", engine="webkit")
+        page.evaluate("""() => {
+            navigator.geolocation.watchPosition = (ok, error, options) => {
+                window.locationOptions = options;
+                window.emitLocation = (latitude, longitude, accuracy) =>
+                    ok({coords: {latitude, longitude, accuracy}});
+                setTimeout(() => window.emitLocation(40.650527, -73.962982, 20), 0);
+                return 1;
+            };
+            navigator.geolocation.clearWatch = () => {};
+        }""")
+        page.locator("#creative-locate").tap()
+        marker = page.locator("#creative-marker")
+        expect(marker).to_have_attribute("data-station-id", "D28")
+        expect(marker).to_be_visible()
+        self.assertTrue(page.evaluate("window.locationOptions.enableHighAccuracy"))
+        point = page.locator("#map #circle10598").bounding_box()
+        self.assertIsNotNone(point)
+        center = marker.evaluate("""n => {
+            const p = n.offsetParent.getBoundingClientRect();
+            return [p.left + parseFloat(n.style.left), p.top + parseFloat(n.style.top)];
+        }""")
+        self.assertAlmostEqual(center[0], point["x"] + point["width"]/2, delta=3)
+        self.assertAlmostEqual(center[1], point["y"] + point["height"]/2, delta=3)
+        page.evaluate("window.emitLocation(40.650527, -73.962982, 800)")
+        expect(marker).to_be_hidden()
+        page.locator("#creative-locate").tap()
+        expect(marker).to_be_hidden()
+
     def test_interactive_map_loads_once_and_batches_wheel_zoom(self):
         page = self.open_map()
         result = page.locator("#map").evaluate("""async map => {
