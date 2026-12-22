@@ -124,7 +124,7 @@ const liveFeeds=['','-ace','-bdfm','-g','-jz','-l','-nqrw','-si'];
 const liveBase='https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs';
 function fields(bytes){let i=0,out=[];function v(){let n=0,m=1;for(let k=0;k<10;k++){if(i>=bytes.length)throw Error('protobuf');let b=bytes[i++];n+=(b&127)*m;if(!(b&128))return n;m*=128}throw Error('protobuf')}while(i<bytes.length){let tag=v(),f=Math.floor(tag/8),w=tag%8,x;if(w===0)x=v();else if(w===2){let n=v();if(n>bytes.length-i)throw Error('protobuf');x=bytes.subarray(i,i+n);i+=n}else if(w===1){i+=8;continue}else if(w===5){i+=4;continue}else throw Error('protobuf');out.push([f,x])}return out}
 const first=(a,n)=>a.find(x=>x[0]===n)?.[1],many=(a,n)=>a.filter(x=>x[0]===n).map(x=>x[1]),str=b=>b instanceof Uint8Array?new TextDecoder().decode(b):'',sub=b=>b instanceof Uint8Array?fields(b):[];
-function decodeLive(buf){let f=fields(new Uint8Array(buf)),stamp=first(sub(first(f,1)),3)||0,rows=[];for(const e of many(f,2)){let vehicle=sub(first(fields(e),4));if(vehicle.length){let desc=sub(first(vehicle,1)),id=str(first(vehicle,7)),trip=str(first(desc,1)),route=str(first(desc,5)),stampV=first(vehicle,5)||stamp;if(id&&trip&&route)rows.push({vehicle:true,id,trip,route,stampV,state:first(vehicle,4)??2})}let u=sub(first(fields(e),3));if(!u.length)continue;let t=sub(first(u,1)),route=str(first(t,5)),trip=str(first(t,1));if(!route||first(t,4)===3)continue;let stops=many(u,2).map(fields);let destination=str(first(stops[stops.length-1]||[],4)).replace(/[NS]$/,'');for(const st of stops){let id=str(first(st,4));if(!id||[1,2].includes(first(st,5)))continue;let a=first(sub(first(st,2)),2),d=first(sub(first(st,3)),2);if(a||d)rows.push({id,route,trip,a,d,destination})}}return {stamp,rows}}
+function decodeLive(buf){let f=fields(new Uint8Array(buf)),stamp=first(sub(first(f,1)),3)||0,rows=[];for(const e of many(f,2)){let vehicle=sub(first(fields(e),4));if(vehicle.length){let desc=sub(first(vehicle,1)),id=str(first(vehicle,7)),trip=str(first(desc,1)),route=str(first(desc,5)),stampV=first(vehicle,5)||stamp;if(id&&trip&&route)rows.push({vehicle:true,id,trip,route,stampV,state:first(vehicle,4)??2})}let u=sub(first(fields(e),3));if(!u.length)continue;let t=sub(first(u,1)),route=str(first(t,5)),trip=str(first(t,1));if(!route)continue;if(first(t,4)===3){rows.push({cancelled:true,trip,route});continue}let stops=many(u,2).map(fields);let destination=str(first(stops[stops.length-1]||[],4)).replace(/[NS]$/,'');for(const st of stops){let id=str(first(st,4));if(!id||[1,2].includes(first(st,5)))continue;let a=first(sub(first(st,2)),2),d=first(sub(first(st,3)),2);if(a||d)rows.push({id,route,trip,a,d,destination})}}return {stamp,rows}}
 let liveCache=null,livePending=null,liveSelected=null,liveTimer=null,liveRequest=0;
 // The official API uses an encoded slash; the literal slash is a compatibility fallback.
 const liveProxy=location.hostname.endsWith('.chatgpt.site')?'/mta':''; // Optional deployed, first-party feed proxy; never invent an endpoint.
@@ -139,7 +139,7 @@ async function fetchLiveFeed(suffix){
  }catch(e){last=e}finally{clearTimeout(timeout)}}
  throw Error(key+': '+(last?.message||'unavailable'));
 }
-async function loadLive(){if(liveCache&&Date.now()-liveCache.fetched<25000)return liveCache;if(livePending)return livePending;livePending=(async()=>{const results=await Promise.allSettled(liveFeeds.map(fetchLiveFeed));const good=results.filter(x=>x.status==='fulfilled').map(x=>x.value);const failed=results.filter(x=>x.status==='rejected').map(x=>String(x.reason));if(failed.length)console.warn('Metro live feed diagnostics',failed);if(!good.length)throw Error('feed');return liveCache={fetched:Date.now(),stamp:Math.min(...good.map(x=>x.stamp)),rows:good.flatMap(x=>x.rows),count:good.length,keys:good.map(x=>x.key)}})();try{return await livePending}finally{livePending=null}}
+async function loadLive(){if(liveCache&&Date.now()-liveCache.fetched<25000)return liveCache;if(livePending)return livePending;livePending=(async()=>{const results=await Promise.allSettled(liveFeeds.map(fetchLiveFeed));const good=results.filter(x=>x.status==='fulfilled').map(x=>x.value);const failed=results.filter(x=>x.status==='rejected').map(x=>String(x.reason));if(failed.length)console.warn('Metro live feed diagnostics',failed);if(!good.length)throw Error('feed');return liveCache={fetched:Date.now(),stamp:Math.min(...good.map(x=>x.stamp)),groups:good.map(x=>({stamp:x.stamp,rows:x.rows.map(row=>({...row,source:x.stamp}))})),count:good.length,keys:good.map(x=>x.key)}})();try{return await livePending}finally{livePending=null}}
 
 
 const $=id=>document.getElementById(id),fa=v=>String(v).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;'),now=()=>Date.now()/1000;
@@ -181,7 +181,7 @@ function findLeg(route,trip,ids,index){
 }
 function build(rows,t){
  let groups=new Map(),out=[];
- for(let row of rows){if(!row.trip||!seq[normalize(row.route)])continue;let k=tripKey(row);if(!groups.has(k))groups.set(k,{stops:[]});let g=groups.get(k);if(row.vehicle)g.v=row;else g.stops.push(row)}
+ for(let row of rows){if(row.cancelled||!row.trip||!seq[normalize(row.route)])continue;let k=tripKey(row);if(!groups.has(k))groups.set(k,{stops:[]});let g=groups.get(k);if(row.vehicle)g.v=row;else g.stops.push(row)}
  for(let [key,{v,stops}] of groups){
  let i=stops.findIndex(s=>(s.d||s.a)>=t-2);if(i<0)continue;
  let st=stops[i],id=st.id.slice(0,-1),end=st.a||st.d;
@@ -191,12 +191,11 @@ function build(rows,t){
  let start=i?(stops[i-1].d||stops[i-1].a):end-Math.max(50,leg.len/8+20);
  let stopped=v?.state===1&&v.id===st.id&&Math.abs(t-v.stampV)<100;
  if(!stopped&&start>t)continue;
- out.push({key,r:p.r,id,from,start,end,dest:st.destination,leg,p,j,stopped})
+ out.push({source:st.source??t,limit:(st.source??t)+180,key,r:p.r,id,from,start,end,dest:st.destination,leg,p,j,stopped})
  }return out
 }
 function along(o,t,offset=0){
- let f=o.stopped?1:Math.max(0,Math.min(1,(t-o.start)/Math.max(1,o.end-o.start)));
- let g=o.leg,j=o.j-1,d=g.len*f*f*(3-2*f)+offset;
+ let g=o.leg,j=o.j-1,d=travelled(o,t)+offset;
  while(d<0&&j>0){g=tracks[o.p.legs[--j]];d+=g.len}
  let l=0,h=g.p.length-1;
  while(h-l>1){let m=(l+h)>>1;if(g.d[m]<d)l=m;else h=m}
@@ -225,6 +224,61 @@ function clippedPaths(path,b){
  return result
 }
 
+// Distances stay on the matched rail geometry through a timing correction.
+function progress(o,t){
+ const f=o.stopped?1:Math.max(0,Math.min(1,(t-o.start)/Math.max(1,o.end-o.start)));
+ return o.leg.len*f*f*(3-2*f);
+}
+function travelled(o,t){
+ if(o.frozen!=null)return o.frozen;
+ let u=Math.max(0,Math.min(1,(t-o.changed)/o.duration));
+ return Math.max(o.floor??-Infinity,o.duration?o.origin+(progress(o,t)-o.origin)*u*u*(3-2*u):progress(o,t));
+}
+function opacity(o,t){
+ if(!o.held)return Math.max(0,Math.min(1,(o.limit-t)/15));
+ return Math.max(0,Math.min(.70,(o.expires-t)/Math.min(28,o.expires-o.heldSince||1)));
+}
+function reconcile(previous,current,rows,t){
+ const old=new Map(previous.map(o=>[o.key,o])),out=[],cancelled=new Set(),vehicles=new Map();
+ for(let row of rows){
+  if(row.cancelled)cancelled.add(tripKey(row));
+  if(row.vehicle)vehicles.set(tripKey(row),row)
+ }
+ for(let o of current){
+  if(cancelled.has(o.key))continue;
+  let a=old.get(o.key);old.delete(o.key);
+  if(a&&t<a.limit&&(!a.held||t<a.expires)){
+   let same=a.leg===o.leg&&a.id===o.id;
+   let forward=a.id===o.from&&o.j>1&&tracks[o.p.legs[o.j-2]]===a.leg;
+   if(!a.held&&same&&a.start===o.start&&a.end===o.end&&a.stopped===o.stopped){
+    Object.assign(o,{duration:a.duration,origin:a.origin,changed:a.changed});
+   }else if(same||forward){
+    let origin=travelled(a,t)-(forward?a.leg.len:0);
+    let gap=progress(o,t)-origin;
+    // Do not reverse out of a station when a prediction moves later.
+    if(same&&gap<0&&origin>=o.leg.len-.5)o.stopped=true;
+    else if(same&&gap<0){o.floor=origin}
+    else if(gap>0){o.origin=origin;o.duration=Math.min(12,Math.max(2,gap/16));o.changed=t}
+   }
+   if(same&&a.floor!=null)o.floor=Math.max(a.floor,o.floor||0);
+  }
+  out.push(o)
+ }
+ for(let a of old.values()){
+  if(t>=a.limit)continue;
+  const v=vehicles.get(a.key),ending=cancelled.has(a.key)||a.ending;
+  if(!ending&&v&&v.state===1&&v.id===a.p.stops[a.j]&&Math.abs(t-v.stampV)<65&&v.source>=a.source){
+   out.push({...a,stopped:true,held:false,frozen:null,duration:0,limit:v.source+180,source:v.source});continue
+  }
+  let since=a.held?a.heldSince:t;
+  let terminal=a.id===a.dest&&(a.stopped||t>=a.end);
+  let expires=Math.min(a.limit,since+(ending?5:terminal?18:75),a.expires??Infinity);
+  if(t>=expires)continue;
+  out.push({...a,held:true,heldSince:since,expires,ending,frozen:travelled(a,t)})
+ }
+ return out
+}
+
 let map,center=points['239'],zoom=14.85,mode='',selected='',follow='',me,feed,trains=[],hits=[],timer,watch=null;
 function say(s){$('notice').textContent=s;$('notice').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,4400)}
 function labels(){}
@@ -244,9 +298,13 @@ function fallback(){map=null;$('pitch').hidden=true;say('نمای دوبعدی �
 function tripKey(t){return t.route+'|'+t.trip}
 function normalize(r){return ({GS:'S',FS:'S',H:'S',SI:'SI','6X':'6','7X':'7',FX:'F'})[r]||r}
 const valid=()=>feed&&Math.abs(now()-feed.stamp)<180;
-async function refresh(){try{feed=await loadLive()}catch{if(!valid())feed=null}tick()}
+let snapshot;
+async function refresh(){try{snapshot=await loadLive()}catch{snapshot=null}tick()}
 function tick(){
- trains=valid()?build(feed.rows,now()):[];
+ let t=now(),groups=(snapshot?.groups||[]).filter(g=>Math.abs(t-g.stamp)<180);
+ feed=groups.length?{count:groups.length,stamp:Math.min(...groups.map(g=>g.stamp)),rows:groups.flatMap(g=>g.rows)}:null;
+ let rows=feed?.rows||[];
+ trains=reconcile(trains,build(rows,t),rows,t);
  $('state').dataset.ok=!!valid();$('state').textContent=valid()?(feed.count===8?'زنده':'پوشش محدود')+' · '+fa(Math.max(0,Math.floor(now()-feed.stamp)))+' ثانیه پیش · جای تقریبی':'زمان زنده در دسترس نیست';
  if(follow&&!trains.some(o=>o.key===follow)){follow='';say('ردیابی این قطار پایان یافت')}panel()
 }
@@ -256,8 +314,10 @@ function ride(o){follow=o.key;selected='';go(pos(o,now()),16.2);panel()}
 function panel(){
  let el=$('detail'),o=trains.find(v=>v.key===follow);el.hidden=!selected&&!o;if(el.hidden)return;
  let html='<section><strong>'+(o?badge(o.r)+' به‌سوی '+esc(names[o.dest]||'ایستگاه بعدی'):esc(title(selected)))+'</strong><button aria-label="بستن" data-close>✕</button></section>';
- if(o){html+='ایستگاه بعدی · '+esc(title(o.id))+'<p>'+fa(Math.max(0,Math.ceil(o.end-now())))+' ثانیه تا رسیدن</p><button class="primary" data-stop="'+o.id+'">تابلوی ایستگاه</button>'}
- else{html+=[...new Set([...routes[selected]||[],...(valid()?feed.rows.filter(v=>!v.vehicle&&v.id.slice(0,-1)===selected).map(v=>normalize(v.route)).filter(r=>seq[r]):[])])].map(badge).join('');let total=0;
+ if(o?.held){html+='<p>'+(o.ending?'حرکت این قطار لغو شده است.':'آخرین جای تخمینی قطار · در انتظار اطلاعات تازه')+'</p>'}
+ else if(o&&(o.stopped||o.end<=now())){html+='<p>توقف در ایستگاه '+esc(title(o.id))+'</p><button class="primary" data-stop="'+o.id+'">تابلوی ایستگاه</button>'}
+ else if(o){html+='ایستگاه بعدی · '+esc(title(o.id))+'<p>'+fa(Math.max(0,Math.ceil(o.end-now())))+' ثانیه تا رسیدن</p><button class="primary" data-stop="'+o.id+'">تابلوی ایستگاه</button>'}
+ else{html+=[...new Set([...routes[selected]||[],...(valid()?feed.rows.filter(v=>!v.vehicle&&v.id?.slice(0,-1)===selected).map(v=>normalize(v.route)).filter(r=>seq[r]):[])])].map(badge).join('');let total=0;
  for(let d of ['N','S']){let list=valid()?feed.rows.filter(v=>!v.vehicle&&seq[normalize(v.route)]&&v.id===selected+d&&(!mode||normalize(v.route)===mode)&&(v.a||v.d)>=now()).sort((a,b)=>(a.a||a.d)-(b.a||b.d)).slice(0,4):[];
  if(list.length){total+=list.length;html+='<h4>'+(d==='N'?'مسیر شمالی':'مسیر جنوبی')+'</h4>';for(let v of list){let i=trains.findIndex(t=>t.key===tripKey(v)),mins=Math.ceil(((v.a||v.d)-now())/60);html+='<button class="row" '+(i<0?'disabled':'data-ride="'+i+'"')+'>'+badge(normalize(v.route))+'<span>'+esc(names[v.destination]||'قطار بعدی')+'</span><em>'+fa(mins)+' دقیقه</em>'+(i>=0?' ‹':'')+'</button>'}}}
  if(!total)html+='<p>زمان حرکت در دسترس نیست.</p>'}
@@ -308,7 +368,7 @@ function drawRails(z,w,h){
 }
 function miniature(o,t,x,y,z){
  const c=ctx,paint=color(o.r),focus=o.key===follow;
- if(z<13.4&&!focus){dot(x,y,6,paint);return}
+ if(z<13.4&&!focus){dot(x,y,z<11?2.4:z<12?3.6:6,paint,"white",z<12?1:2);return}
  const scale=Math.min(1.5,Math.max(.62,(z-12.3)*.34)),len=36*scale;
  let count=z<14.4?1:z<15.6?2:3;
  let pitch=(map?.getPitch()||0)*Math.PI/180,depth=Math.sin(pitch)*10*scale;
@@ -360,10 +420,12 @@ function activeFollow(){return !!follow}let last=0;function paint(ms){requestAni
  drawRails(z,w,h);
  for(let id of ids){let [x,y]=xy[id];if(bounds&&!bounds.contains(points[id])||x<0||y<0||x>w||y>h||mode&&!routes[id].has(mode))continue;
  if(z>11||mode||id===selected){dot(x,y,id===selected?8:z<13?2:4,'white','#183938',2);hits.push({x,y,id});if(z>12.4&&names[id]){let before=used.length;label(x,y+23,names[id]);if(before===used.length)label(x,y-30,names[id])}}}
- if(valid())for(let o of trains){if(mode&&mode!==o.r||z<12&&!mode&&!follow||bounds&&!bounds.contains(pos(o,t)))continue;let [x,y]=project(pos(o,t));if(x<0||y<0||x>w||y>h)continue;
- miniature(o,t,x,y,z);hits.unshift({x,y,o})}
+ for(let o of trains){if(t>=o.limit||opacity(o,t)<=0||mode&&mode!==o.r||bounds&&!bounds.contains(pos(o,t)))continue;let [x,y]=project(pos(o,t));if(x<0||y<0||x>w||y>h)continue;
+ ctx.save();ctx.globalAlpha=opacity(o,t);miniature(o,t,x,y,z);
+ if(o.held){ctx.setLineDash([3,3]);ctx.strokeStyle=night?'#ffe8ab':'#573503';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y,z<13.4?8:13,0,Math.PI*2);ctx.stroke()}
+ ctx.restore();hits.unshift({x,y,o})}
  if(me)dot(...project(me),7,'#117ce3','white',3)
 }
-labels();refresh();setInterval(()=>{if(!document.hidden)refresh()},30000);setInterval(()=>{if(!document.hidden)tick()},3000);requestAnimationFrame(paint);
+labels();refresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();refresh()}});setInterval(()=>{if(!document.hidden)refresh()},30000);setInterval(()=>{if(!document.hidden)tick()},3000);requestAnimationFrame(paint);
 let lib=document.createElement('script');lib.src='https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js';lib.onload=init;lib.onerror=fallback;document.head.append(lib)
 </script></html>
