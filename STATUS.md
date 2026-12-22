@@ -5,7 +5,7 @@ Snapshot: 2026-12-15; repository HEAD is authoritative. Update this file by repl
 Production: https://hayazi-code.github.io/persian-metro/
 Backlog: https://github.com/hayazi-code/persian-metro/issues
 
-## Current functionality and uncertainty
+## Geographic preview\nCity mode (city.html) uses station-to-station chords and estimated movement from fresh MTA feeds. Building and road layers require MapLibre, WebGL and OpenFreeMap. The preview is separate from production. Physical iOS, branch geometry, label completeness and accurate express paths remain review items.\n\n## Current functionality and uncertainty
 - Interactive startup requests the map SVG once and mounts the parsed document without cloning it. The static map remains available without JavaScript or after an interactive load failure. Pan and zoom apply the latest view and update the station ring and labels on the same animation frame.
 - Line-first menu (خطوط مترو), 24 individual roundels grouped into 11 route-color families without redundant text, station list and reverse order; no separate station search, guide, route planner or print/export UI. Optional cartographic legend is hidden by default. Keep map station labels and unambiguous dots clickable.
 - Route focus: selected service is full opacity; remaining original tracks stay visible at 34%, unrelated markers/labels at 58%. All 24 menu services now use explicit individual path memberships; no color-family fallback remains. The 4/5/6 shared green branches were visually reviewed on desktop. Usual map-era service is represented; temporary reroutes and peak-only variants are not inferred.
