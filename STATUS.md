@@ -5,6 +5,9 @@ Snapshot: 2026-12-15; repository HEAD is authoritative. Update this file by repl
 Production: https://hayazi-code.github.io/persian-metro/
 Backlog: https://github.com/hayazi-code/persian-metro/issues
 
+## Geographic preview
+City mode uses the MTA regular subway GTFS 20261028 fall pick (2026-11-01 through 2027-05-15). Refresh the snapshot before expiry. Run node tests/city.test.cjs from the repository root. All 261 scheduled patterns, 29 route IDs and 496 station records checked. Q05 is ~103 m from the supplied shape endpoint. Other stations are within 5 m. Train animation uses estimated movement and omits uncertain matches. The map does not model temporary diversions or separate track elevations. The private build was checked in Chrome including mobile and tablet layout previews. Physical iOS and sustained frame rate unverified. Public release pending owner review.
+
 ## Current functionality and uncertainty
 - Interactive startup requests the map SVG once and mounts the parsed document without cloning it. The static map remains available without JavaScript or after an interactive load failure. Pan and zoom apply the latest view and update the station ring and labels on the same animation frame.
 - Line-first menu (خطوط مترو), 24 individual roundels grouped into 11 route-color families without redundant text, station list and reverse order; no separate station search, guide, route planner or print/export UI. Optional cartographic legend is hidden by default. Keep map station labels and unambiguous dots clickable.
